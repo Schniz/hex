@@ -6,15 +6,7 @@ import Foundation
 extension DictationController {
     // MARK: - Model Preparation
 
-    /// Settings › Dictation › Model set to Multilingual or English. Multilingual: the engine
-    /// Hex dictates with stays while Parakeet Ultra downloads and loads beside it; a load that
-    /// ended Hex gets another try. English: the download stops (deleted unless complete, so a
-    /// switch back needs none), and Hex prepares the engine it picks without it if Ultra was
-    /// the one dictating (now, or once the dictation in flight is done).
-    /// Settings › Labs › 14-language speech model toggled, retried, or removed. Keeps the user's
-    /// current engine dictating while downloading or compiling; unloads cleanly when turned off or
-    /// removed while active.
-    /// Settings › Labs › Hebrew dictation (ivrit.ai) toggled, retried, or removed.
+    /// Settings › Labs › Hebrew keyboard (עברית) toggled, retried, or removed.
     func ivritHebrewChanged() {
         let settings = IvritHebrewSettings()
         IvritHebrewDownload.shared.onInstalled = { [weak self] in
@@ -47,6 +39,9 @@ extension DictationController {
         }
     }
 
+    /// Settings › Labs › 14-language speech model toggled, retried, or removed. Keeps the user's
+    /// current engine dictating while downloading or compiling; unloads cleanly when turned off or
+    /// removed while active.
     func cohereNanoChanged() {
         let settings = CohereNanoSettings()
         CohereNanoDownload.shared.onInstalled = { [weak self] in
@@ -81,6 +76,11 @@ extension DictationController {
         }
     }
 
+    /// Settings › Dictation › Model set to Multilingual or English. Multilingual: the engine
+    /// Hex dictates with stays while Parakeet Ultra downloads and loads beside it; a load that
+    /// ended Hex gets another try. English: the download stops (deleted unless complete, so a
+    /// switch back needs none), and Hex prepares the engine it picks without it if Ultra was
+    /// the one dictating (now, or once the dictation in flight is done).
     func multilingualParakeetChanged() {
         let settings = MultilingualParakeetSettings()
         if settings.isEnabled {
@@ -285,9 +285,9 @@ extension DictationController {
         return candidate
     }
 
-    /// Parakeet V2 dictates and leaves no room to load Parakeet Ultra beside it (English
-    /// before iOS 26): Ultra takes its place and loads as it would at launch, rather than
-    /// never getting its first load. False when V2 isn't the engine.
+    /// Parakeet V2 dictates and leaves no room to load the Hebrew model beside it:
+    /// `IvritHebrewTranscriber` takes its place and loads as it would at launch. False when V2
+    /// isn't the engine.
     func replaceParakeetWithIvritHebrew() -> Bool {
         guard (transcriber is ParakeetTranscriber || transcriber is ParakeetUltraTranscriber),
               phase != .preparingModel else { return false }
@@ -325,6 +325,9 @@ extension DictationController {
         }
     }
 
+    /// Parakeet V2 dictates and leaves no room to load Parakeet Ultra beside it (English
+    /// before iOS 26): Ultra takes its place and loads as it would at launch, rather than
+    /// never getting its first load. False when V2 isn't the engine.
     func replaceParakeetWithCohereNano(language: String, tokenID: Int32) -> Bool {
         guard (transcriber is ParakeetTranscriber || transcriber is ParakeetUltraTranscriber),
               phase != .preparingModel else { return false }

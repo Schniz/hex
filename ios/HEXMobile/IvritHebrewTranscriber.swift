@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// Settings › Labs › Hebrew dictation (`ivrit.ai`) transcriber inside `HEXMobile`.
+/// Settings › Labs › Hebrew keyboard (`ivrit.ai`) transcriber inside `HEXMobile`.
 /// Backed by `IvritHebrewRuntime` running
 /// desktop Hex's GGUF from the shared App Group folder.
 actor IvritHebrewTranscriber: LocalTranscribing {

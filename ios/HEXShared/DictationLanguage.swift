@@ -128,7 +128,7 @@ nonisolated struct LanguageSettings {
             let hebrewEnabled = IvritHebrewSettings.isEnabled(in: defaults)
             return stored.compactMap(KeyboardLanguage.init(rawValue:))
                 .filter { seen.insert($0).inserted }
-                // 한국어 is ignored while its experiment is off; עברית while Labs › Hebrew dictation is off.
+                // 한국어 is ignored while its experiment is off; עברית while Labs › Hebrew keyboard is off.
                 .filter { ($0 != .korean || koreanEnabled) && ($0 != .hebrew || hebrewEnabled) }
         }
         nonmutating set {

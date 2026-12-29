@@ -34,7 +34,7 @@ import Foundation
 /// composes as the jamo are typed; it is offered only while Settings › Labs › Korean
 /// keyboard is on.
 /// Hebrew is the standard Israeli SI-1452 layout (8, 10, 9 letters, delete ending row 1, no
-/// shift key); it is offered only while Settings › Labs › Hebrew dictation is on.
+/// shift key); it is offered only while Settings › Labs › Hebrew keyboard is on.
 nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     case english = "en"
     case norwegian = "nb"
@@ -142,11 +142,11 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         }
     }
 
+    var isRightToLeft: Bool { self == .hebrew }
+
     /// Latin letters, so another Latin-script language can be autocorrected on its keys
     /// (bilingual autocorrect). Russian's and Ukrainian's are Cyrillic, Greek's Greek,
     /// Korean's Hangul, and Hebrew's Hebrew.
-    var isRightToLeft: Bool { self == .hebrew }
-
     var isLatin: Bool { self != .russian && self != .ukrainian && self != .greek && self != .korean && self != .hebrew }
 
     /// Apple's Czech and Slovak keyboards type on the same keys ("QWERTZ – Czech/Slovak" and
@@ -979,7 +979,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     }
 
     /// The languages Settings › Keyboard › Languages may offer: 한국어 only while its experiment
-    /// is on, and עברית only while Labs › Hebrew dictation is on.
+    /// is on, and עברית only while Labs › Hebrew keyboard is on.
     static func selectable(
         koreanEnabled: Bool = KoreanKeyboardExperiment.isEnabled,
         hebrewEnabled: Bool = IvritHebrewSettings.isEnabled

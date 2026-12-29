@@ -184,7 +184,7 @@ extension DictationController {
 
 /// The App Group switches `DictationController.defaultTranscriber` picks the engine by, beside
 /// the dictation language: Settings › Dictation › Model: Multilingual, Labs › 14-language
-/// speech model, and Labs › Hebrew dictation (ivrit.ai).
+/// speech model, and Labs › Hebrew keyboard (עברית).
 nonisolated struct EngineSettings: Equatable, Sendable {
     var multilingual: Bool
     var cohereNano: Bool

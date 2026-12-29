@@ -1,6 +1,7 @@
 // swift-tools-version: 5.9
-// transcribe.cpp v0.6.0 (the version desktop Hex links): the release xcframework, plus its
-// Swift wrapper copied unchanged from bindings/swift (upstream publishes no Swift package).
+// transcribe.cpp v0.6.0 upstream release (desktop Hex links Anomaly's patched fork): the
+// release xcframework, plus its Swift wrapper copied unchanged from bindings/swift (upstream
+// publishes no Swift package).
 import PackageDescription
 
 let package = Package(

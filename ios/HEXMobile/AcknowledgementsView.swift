@@ -50,7 +50,7 @@ struct AcknowledgementsView: View {
             body: """
             English, Spanish, German, French, Italian and Hebrew keyboard word and word-pair frequencies \
             (.hextm), English, German, French and Italian capitalization shares (.names/.capitals), and French, \
-            Italian and Hebrew validity lists (.valid) come from Google Books Ngram Viewer, version 3 \
+            Italian and Hebrew validity lists (.valid; Hebrew's packed as he.validb) come from Google Books Ngram Viewer, version 3 \
             (2020-02-17), by Google and the Google Books Ngram contributors \
             (https://storage.googleapis.com/books/ngrams/books/datasetsv3.html), licensed under \
             Creative Commons Attribution 3.0 Unported \
@@ -59,7 +59,9 @@ struct AcknowledgementsView: View {
             French and Italian validity lists retain words outside the model used at least 3,000 \
             times; capitalization lists store each word's share of capitalized uses. German, French \
             and Italian use corpus spellings, retaining French and Italian elisions. English and \
-            Spanish use the spelling lists below.
+            Spanish use the spelling lists below. Hebrew has no spelling list: its words are the books' \
+            commonest forms, dropping runs of repeated letters while keeping real triple-letter words, \
+            with the next 250,000 forms as the validity list.
             """
         ),
         Entry(
@@ -192,7 +194,76 @@ struct AcknowledgementsView: View {
             licensed under Creative Commons Attribution 4.0 International \
             (creativecommons.org/licenses/by/4.0). Hex lowercased and classified the entries, \
             omitted ordinary, medical and search-only terms, and added common slurs, \
-            inflections and spelling variants.
+            inflections and spelling variants, plus a curated Hebrew list of slurs, swear words \
+            and common prefix forms (ו ה ב ל מ ש כ).
+            """
+        ),
+        Entry(
+            title: "transcribe.cpp",
+            body: """
+            Hex for iPhone's Hebrew dictation runs on transcribe.cpp v0.6.0 \
+            (github.com/handy-computer/transcribe.cpp; desktop Hex links Anomaly's patched fork), \
+            licensed under the MIT License. Copyright (c) 2026 The transcribe.cpp authors.
+
+            Permission is hereby granted, free of charge, to any person obtaining a copy \
+            of this software and associated documentation files (the "Software"), to deal \
+            in the Software without restriction, including without limitation the rights \
+            to use, copy, modify, merge, publish, distribute, sublicense, and/or sell \
+            copies of the Software, and to permit persons to whom the Software is \
+            furnished to do so, subject to the following conditions:
+
+            The above copyright notice and this permission notice shall be included in all \
+            copies or substantial portions of the Software.
+
+            THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR \
+            IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, \
+            FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE \
+            AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER \
+            LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, \
+            OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE \
+            SOFTWARE.
+            """
+        ),
+        Entry(
+            title: "ggml, miniz and Silero VAD",
+            body: """
+            transcribe.cpp vendors and links ggml (github.com/ggml-org/ggml; MIT License, \
+            Copyright (c) 2023-2026 The ggml authors), miniz (github.com/richgel999/miniz; MIT \
+            License, Copyright 2013-2014 RAD Game Tools and Valve Software, Copyright 2010-2014 \
+            Rich Geldreich and Tenacious Software LLC) and its translation of Silero VAD's \
+            segmentation code (github.com/snakers4/silero-vad, pinned to silero-vad 6.2.3; MIT \
+            License, Copyright (c) 2020-present Silero Team). All three carry this notice:
+
+            Permission is hereby granted, free of charge, to any person obtaining a copy \
+            of this software and associated documentation files (the "Software"), to deal \
+            in the Software without restriction, including without limitation the rights \
+            to use, copy, modify, merge, publish, distribute, sublicense, and/or sell \
+            copies of the Software, and to permit persons to whom the Software is \
+            furnished to do so, subject to the following conditions:
+
+            The above copyright notice and this permission notice shall be included in all \
+            copies or substantial portions of the Software.
+
+            THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR \
+            IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, \
+            FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE \
+            AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER \
+            LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, \
+            OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE \
+            SOFTWARE.
+            """
+        ),
+        Entry(
+            title: "ivrit.ai Whisper large-v3-turbo",
+            body: """
+            Settings › Labs › Hebrew keyboard downloads ivrit.ai's Hebrew fine-tune of Whisper \
+            large-v3-turbo (huggingface.co/ivrit-ai/whisper-large-v3-turbo), trained by ivrit.ai \
+            and licensed under the Apache License, Version 2.0 \
+            (apache.org/licenses/LICENSE-2.0), converted to GGUF in \
+            adolan/ivrit-whisper-large-v3-turbo-gguf and used unchanged. The base model, \
+            OpenAI's Whisper large-v3-turbo (huggingface.co/openai/whisper-large-v3-turbo), \
+            is MIT-licensed, Copyright (c) 2022 OpenAI, under the same permission and \
+            warranty notice as transcribe.cpp above.
             """
         ),
         Entry(

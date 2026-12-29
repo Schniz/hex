@@ -266,7 +266,7 @@ with Autocorrect on). Stored as `experiments.spatialAutocorrect` from when it wa
 experiment off by default: unset or true is on, false off, so testers who turned it
 off keep it off. A noisy-channel decoder
 (`TypingDecoder`) replaces `UITextChecker`'s one-edit guesses on space and in the
-strip for English, Spanish, French (France), Polish, Italian, Portuguese and Norwegian Bokmål:
+strip for English, Spanish, French (France), Polish, Italian, Portuguese, Norwegian Bokmål and Hebrew:
 each tap is scored against every letter with a 2D
 Gaussian around the key (shifted by Learn how I type's tap offsets when it has 20
 or more taps on a letter), words are found with a beam search over a memory-mapped
@@ -342,7 +342,7 @@ language's `<code>.capitals` (Android's `build-capitals.py` output, read in plac
 says which words are names: one the books write with a capital at least 95% of the time is no
 word typed all lowercase, so it takes its capital as `UITextChecker` gives one ("paris" ->
 "Paris", "jean" -> "Jean"; "marie", 94%, stays), and a listed name outside the model is a word.
-German's `de.capitals` is read in place through the same reader (`GermanCapitals`). With `fr.valid` French
+German's `de.capitals` is read in place through the same reader (`GermanCapitals`). Hebrew's model (`he.hextm`, 150,000 words, 2.64 MB) and packed list (`he.validb`, 250,000 words, 623,893 bytes) come from Google Books Hebrew shards with no spelling list; `he.validb` is membership only, as Polish's packed list is. With `fr.valid` French
 restores 86.1% of the accents the gate counts (81.1% with `UITextChecker`). English, Spanish
 and German keep `UITextChecker`: their own lists moved a gate number the wrong way.
 English's [typing policy checks](typing-policy-h1.md) protect technical tokens and precise
@@ -665,7 +665,8 @@ for Android, entry for entry the same as `android/app/src/main/assets/typing/nev
 (see Acknowledgements below); change both together. `OffensiveWords` is checked when a
 suggestion is looked up: `UITextChecker`'s guesses and completions, learned fixes, and
 Spatial autocorrect's readings (`TypingDecoder.NeverSuggest`, so the models still score
-them as words). An expression is blocked only as the pair ("blow job"), never its words
+them as words). Hebrew adds its own slurs, swear words and common prefix forms (ו ה ב ל מ ש כ;
+`מזין` and `מזונות`, ordinary words, stay off the list). An expression is blocked only as the pair ("blow job"), never its words
 alone. A word it may not offer, typed in full, is never corrected (as on Android); your own `UILexicon` words
 (Contacts names, text replacements) are always offered.
 
@@ -677,8 +678,8 @@ is on, false off, so testers who turned it off keep it off), for the
 English and Spanish layouts (every other layout keeps a drag as a slide to
 another key), and with Settings › Labs › Swipe typing in more languages on
 (`experiments.swipeMoreLanguages`, off by default) for every language with a typing
-model too: French (France), Polish, Italian, Portuguese, Norwegian Bokmål, and German while Spatial autocorrect and German
-spatial autocorrect are on. Off under VoiceOver. A touch that goes down on a letter and
+model too: French (France), Polish, Italian, Portuguese, Norwegian Bokmål, German while Spatial autocorrect and German
+spatial autocorrect are on, and Hebrew while Labs › Hebrew keyboard is on. Off under VoiceOver. A touch that goes down on a letter and
 travels more than a key's pitch (width plus gap) is a swipe (`SwipeTyping`): its key
 no longer types, a light trail (a shape layer, the last 0.45 s of the path) follows the finger,
 and the strip shows what the path reads as so far, decoded off the main thread at most
@@ -922,6 +923,23 @@ the experiment off the language isn't listed, Automatic never picks it, and a st
 ignored. Unit tests only (`HangulComposerTests`, `HangulKeyboardTests`,
 `KoreanKeyboardGatingTests`): no CI compiles the iOS targets and no device run checks it.
 
+**עברית (SI-1452):** Settings › Labs › Hebrew keyboard (עברית) (off by default,
+`experiments.hebrewIvrit`) offers עברית under Settings › Keyboard › Languages, like Korean: it
+never edits the chosen languages or Dictation follows the keyboard itself. The keys are the
+standard Israeli SI-1452 rows (8, 10 and 9 letters; delete ends row 1; no shift key), 123,
+#+= and emoji return to letters as אבג (`KeyboardLanguage.lettersKeyLabel`), with niqqud and
+dagesh variants held on consonants (`KeyboardLanguage.letterHolds`) and ₪ held on $. Space-bar
+scrub and the space bar trackpad follow the writing direction (right to left). Swipe typing
+and Spatial autocorrect read `he.hextm` (Google Books Hebrew counts) and `he.validb` (the
+next 250,000 forms, membership only, packed from the original 4.4 MB `he.valid` by
+`scripts/pack-valid-words.py`); the builder drops the books' junk (a single letter repeated
+three or more times, or a run of four or more identical letters: אאאאאא, יייי) while keeping
+real triple-letter words (בבבל, מושתתת). The model alphabet has letters only, so words with
+geresh, gershayim or an apostrophe (צה״ל, ג'ינס) are not in it; autocorrect leaves such a
+token exactly as typed and never guesses over it (`AutocorrectEngine.hasHebrewJoiners`).
+With the lab off the language isn't listed, Automatic never picks it, and a stored "he" is
+ignored. Dictation with ivrit.ai is in [dictation.md](dictation.md).
+
 ## Layout per language (Settings › Keyboard › Languages › Layout)
 
 Each language the keys
@@ -1067,7 +1085,7 @@ Serbian Latin keyboard has no keys of its own for č ć đ š ž, they are held 
 and z), as Apple's iOS keyboards
 lay them out (`KeyboardLanguage`: letter rows, long-press accents, spelling dictionary).
 Automatic follows the dictation language (Hebrew, Cyrillic Serbian and other
-languages without a layout get English; Serbian only in Latin script, `sr-Latn`);
+languages without a layout get English until Labs › Hebrew keyboard offers Hebrew; Serbian only in Latin script, `sr-Latn`);
 before any dictation language is known, the first iPhone
 keyboard, then preferred language, that has a layout. It doesn't read back the input mode
 Hex reports (`primaryLanguage`), which is derived from this choice, and Hex's own entry
@@ -1491,7 +1509,7 @@ many letters as row 1, as AZERTY's does), the left shift is a letter wide (1.061
 and delete, return and the right shift take what's left; the bottom row's keys are the same
 in every language. The 123 and #+= pages follow Apple's: digits and delete, @ # $ & * ( ) '
 " (€ £ ¥ _ ^ [ ] { } on #+=) and return, a page key either side of % - + = / ; : and the two
-two-symbol keys (§ | ~ … \ < > ! ? on #+=), and row 4 as the letters' with ABC (한글 on Korean); Hex has no
+two-symbol keys (§ | ~ … \ < > ! ? on #+=), and row 4 as the letters' with ABC (한글 on Korean, אבג on Hebrew); Hex has no
 undo or redo key there, so ABC takes the room of Apple's undo and second ABC.
 German is QWERTZ without ü, ö and ä as Apple's iPad German is, holding them on u, o and a.
 Measured against Apple's iPad mini in English, German and French (every key within a point);

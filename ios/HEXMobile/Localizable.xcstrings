@@ -8137,6 +8137,230 @@
         }
       }
     },
+    "Free up about 2 GB on this iPhone to download the Hebrew speech model." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free up about 2 GB on this iPhone to download the Hebrew speech model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在这台 iPhone 上腾出约 2 GB 空间，以下载希伯来语语音模型。"
+          }
+        }
+      }
+    },
+    "Use mobile data to download the Hebrew speech model" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use mobile data to download the Hebrew speech model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用蜂窝数据下载希伯来语语音模型"
+          }
+        }
+      }
+    },
+    "Cancel Hebrew speech model download" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Hebrew speech model download"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消希伯来语语音模型下载"
+          }
+        }
+      }
+    },
+    "Try getting the Hebrew speech model ready again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try getting the Hebrew speech model ready again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新尝试准备希伯来语语音模型"
+          }
+        }
+      }
+    },
+    "Download Hebrew speech model" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download Hebrew speech model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载希伯来语语音模型"
+          }
+        }
+      }
+    },
+    "Remove Hebrew speech model" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Hebrew speech model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除希伯来语语音模型"
+          }
+        }
+      }
+    },
+    "The Hebrew speech model isn't ready." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Hebrew speech model isn't ready."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "希伯来语语音模型尚未就绪。"
+          }
+        }
+      }
+    },
+    "Not enough memory for the Hebrew speech model." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough memory for the Hebrew speech model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内存不足，无法载入希伯来语语音模型。"
+          }
+        }
+      }
+    },
+    "The Hebrew speech model isn't downloaded yet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Hebrew speech model isn't downloaded yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "希伯来语语音模型尚未下载。"
+          }
+        }
+      }
+    },
+    "Hex closed while getting the Hebrew speech model ready, likely short of memory." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hex closed while getting the Hebrew speech model ready, likely short of memory."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "准备希伯来语语音模型时 Hex 已关闭，可能是内存不足。"
+          }
+        }
+      }
+    },
+    "Not enough memory for the Hebrew speech model. Hex is using its usual model." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough memory for the Hebrew speech model. Hex is using its usual model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内存不足，无法载入希伯来语语音模型。Hex 将使用通常的模型。"
+          }
+        }
+      }
+    },
+    "Open Hex once to dictate %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Hex once to dictate %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开一次 Hex 即可听写 %@"
+          }
+        }
+      }
+    },
+    "Hebrew keyboard (עברית)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hebrew keyboard (עברית)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "希伯来语键盘（עברית）"
+          }
+        }
+      }
+    },
+    "Adds עברית, with ivrit.ai dictation (~886 MB on Wi-Fi)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds עברית, with ivrit.ai dictation (~886 MB on Wi-Fi)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 עברית，并支持 ivrit.ai 听写（通过 Wi-Fi 下载，约 886 MB）"
+          }
+        }
+      }
+    },
     "Meetings" : {
       "localizations" : {
         "zh-Hans" : {

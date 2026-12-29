@@ -14,7 +14,9 @@ capture, audio and the Action Button. The keyboard's own keys are in
 (`HEXWidgets`). The containing app records a generation-scoped temporary WAV,
 transcribes on-device with Apple Speech on iOS 26+ (`SpeechTranscriber`, or
 `DictationTranscriber` for the languages it lacks, such as Norwegian, Danish,
-Swedish and Hebrew) or FluidAudio Parakeet V2 (iOS 18+, English). Before iOS 26,
+Swedish and Hebrew), FluidAudio Parakeet V2 (iOS 18+, English), or, with Settings › Labs ›
+Hebrew keyboard on and Hebrew as the active dictation language, ivrit.ai Whisper Large v3
+Turbo on transcribe.cpp (`IvritHebrewTranscriber`). Before iOS 26,
 every other language, and English on 3 GB iPhones (iPhone XR, SE 2nd generation)
 or after Parakeet couldn't load, goes to Apple's `SFSpeechRecognizer` on device
 only (`OnDeviceSpeechTranscriber`, chosen by `SpeechEngineChoice`). Hex removes
@@ -454,6 +456,28 @@ Hex for its languages unless the keyboard had it loaded too). Measured on macOS:
 mixed Dutch-English test sentences 7.5% WER against Apple Speech nl-NL's 26.9%,
 pure Dutch 0.9% (0.4%), pure English 0% (0%). Load memory, compile time and speed
 on an iPhone are unmeasured.
+
+## Hebrew keyboard (עברית, ivrit.ai)
+
+Settings › Labs › Hebrew keyboard (עברית) (off by default, `experiments.hebrewIvrit`) offers
+עברית under Settings › Keyboard › Languages (see
+[keyboard.md](keyboard.md)) and turns on ivrit.ai dictation. It never edits the chosen
+keyboard languages or Dictation follows the keyboard; a download of the model starts on
+Wi-Fi (`IvritHebrewDownload`). The model is the `ivrit-whisper-large-v3-turbo-Q8_0.gguf`
+file from `adolan/ivrit-whisper-large-v3-turbo-gguf` at its pinned revision
+(`IvritHebrewModelStore`, SHA-256 checked), 886 MB in the App Group. Hex's `HEXMobile`
+dictation uses it when Hebrew is the active dictation language, and the keyboard
+(`KeyboardIvritHebrew`) uses it in its own process so Hex need not be open; both run it
+through `IvritHebrewRuntime` on transcribe.cpp (Metal, with CPU/Accelerate when the app is
+in the background or the keyboard is hidden). The keyboard transcribes up to 60 s, leaves
+longer recordings to Apple's speech recognition, and checks memory before loading
+(`KeyboardIvritHebrewBudget`: 169 MB keyboard limit, 108 MB free before a load, 66 MB plus
+audio before a transcription, from measurements on an iPhone with a 177 MB keyboard limit);
+short of memory it leaves the model out and the Dictate key hands off to Hex
+(`KeyboardSelfDictation`). An interrupted transcription counts against the keyboard's
+`ParakeetLoadGuard` as its own strike, so two in a row set the model aside for a day even
+after successful loads; Try again in Settings forgets both the app's and the keyboard's
+guard. Settings › Labs swaps the model in place with Cohere Nano and Parakeet.
 
 ## Speech model in keyboard (Settings › Dictation › Speech model in keyboard, iOS 26+)
 

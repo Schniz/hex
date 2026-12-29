@@ -38,15 +38,7 @@ extension DictationController {
         }
     }
 
-    /// Settings › Dictation › Model: Multilingual at launch: true when Parakeet Ultra takes
-    /// the dictation language and loads now, downloaded and compiled for this iOS (seconds).
-    /// Otherwise Hex gets ready with the engine it uses without it, and the download or a
-    /// first load runs beside it (`syncMultilingualParakeet`). With the experiment turned
-    /// off, it only deletes a download turning it off left mid-way.
-    /// Settings › Labs › 14-language speech model at launch: takes precedence when enabled,
-    /// installed, compiled, and language-compatible. Otherwise the usual engine prepares while
-    /// any download or first load runs beside it.
-    /// Settings › Labs › Hebrew dictation (ivrit.ai) at launch: takes precedence ONLY when
+    /// Settings › Labs › Hebrew keyboard (ivrit.ai) at launch: takes precedence ONLY when
     /// Hebrew is the active dictation language and the model is installed and compiled.
     private func prepareIvritHebrewAtLaunch() -> Bool {
         let loads = ParakeetLoadGuard(model: IvritHebrewTranscriber.loadGuardModel)
@@ -125,6 +117,9 @@ extension DictationController {
         )
     }
 
+    /// Settings › Labs › 14-language speech model at launch: takes precedence when enabled,
+    /// installed, compiled, and language-compatible. Otherwise the usual engine prepares while
+    /// any download or first load runs beside it.
     private func prepareCohereNanoAtLaunch() -> Bool {
         let loads = ParakeetLoadGuard(model: CohereNanoTranscriber.loadGuardModel)
         loads.noteLaunch()
@@ -200,6 +195,11 @@ extension DictationController {
         )
     }
 
+    /// Settings › Dictation › Model: Multilingual at launch: true when Parakeet Ultra takes
+    /// the dictation language and loads now, downloaded and compiled for this iOS (seconds).
+    /// Otherwise Hex gets ready with the engine it uses without it, and the download or a
+    /// first load runs beside it (`syncMultilingualParakeet`). With the experiment turned
+    /// off, it only deletes a download turning it off left mid-way.
     private func prepareMultilingualParakeetAtLaunch() -> Bool {
         let loads = ParakeetLoadGuard(model: ParakeetUltraTranscriber.loadGuardModel)
         loads.noteLaunch()
@@ -413,7 +413,7 @@ extension DictationController {
     }
 
     static func defaultTranscriber() async -> any LocalTranscribing {
-        // Settings › Labs › Hebrew dictation (ivrit.ai) takes precedence ONLY when Hebrew is active.
+        // Settings › Labs › Hebrew keyboard (ivrit.ai) takes precedence ONLY when Hebrew is active.
         if IvritHebrewTranscriber.chosenLanguage() != nil,
            IvritHebrewModelStore.isInstalled(),
            IvritHebrewTranscriber.isCompiled {
