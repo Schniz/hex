@@ -903,6 +903,7 @@ final class KeyboardLayoutTests: XCTestCase {
             .hungarian: [.own, .qwerty],
             .dutch: [.qwerty, .azerty, .qwertz],
             .korean: [.own],
+            .hebrew: [.own],
         ]
         for language in KeyboardLanguage.allCases {
             XCTAssertEqual(language.letterLayouts, offered[language], "\(language)")

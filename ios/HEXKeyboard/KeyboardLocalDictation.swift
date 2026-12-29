@@ -438,6 +438,7 @@ final class KeyboardLocalDictation {
         }
         KeyboardParakeet.shared.handleMemoryWarning()
         KeyboardCohereNano.shared.handleMemoryWarning()
+        KeyboardIvritHebrew.shared.handleMemoryWarning()
         // Evict WebKit whenever microphone capture has already finished (including .transcribing!).
         guard !session.isHoldingAudioSession else { return }
         let current = capture

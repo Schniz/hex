@@ -11,6 +11,7 @@ extension DictationController {
         let parakeetLoads = ParakeetLoadGuard()
         parakeetLoads.noteLaunch()
         let parakeetInterrupted = parakeetLoads.lastLoadWasInterrupted
+        if prepareIvritHebrewAtLaunch() { return }
         if prepareCohereNanoAtLaunch() { return }
         if prepareMultilingualParakeetAtLaunch() { return }
         guard #available(iOS 26.0, *) else {
@@ -45,6 +46,85 @@ extension DictationController {
     /// Settings › Labs › 14-language speech model at launch: takes precedence when enabled,
     /// installed, compiled, and language-compatible. Otherwise the usual engine prepares while
     /// any download or first load runs beside it.
+    /// Settings › Labs › Hebrew dictation (ivrit.ai) at launch: takes precedence ONLY when
+    /// Hebrew is the active dictation language and the model is installed and compiled.
+    private func prepareIvritHebrewAtLaunch() -> Bool {
+        let loads = ParakeetLoadGuard(model: IvritHebrewTranscriber.loadGuardModel)
+        loads.noteLaunch()
+        let settings = IvritHebrewSettings()
+        guard settings.isEnabled else {
+            if settings.isTurnedOff {
+                IvritHebrewDownload.removePartial()
+            }
+            return false
+        }
+        if loads.lastLoadWasInterrupted, IvritHebrewSettings.isHebrewActive() {
+            IvritHebrewDownload.shared.fail(IvritHebrewTranscriber.setAsideMessage)
+        }
+        guard IvritHebrewTranscriber.chosenLanguage() != nil,
+              IvritHebrewModelStore.isInstalled(),
+              IvritHebrewTranscriber.isCompiled else {
+            if IvritHebrewSettings.isEnabled {
+                IvritHebrewDownload.shared.startAutomaticallyIfNeeded()
+            }
+            return false
+        }
+        engine = .ivritHebrew
+        prepareModel()
+        return true
+    }
+
+    /// Once an engine is ready or the Hebrew model finishes downloading, loads it beside the
+    /// active engine when enabled and Hebrew is the active dictation language.
+    func syncIvritHebrew() {
+        guard IvritHebrewSettings().isEnabled else {
+            IvritHebrewDownload.shared.settle()
+            return
+        }
+        guard IvritHebrewTranscriber.chosenLanguage(availableMemory: 0) != nil else {
+            if !IvritHebrewDownload.shared.isFailed { IvritHebrewDownload.shared.settle() }
+            return
+        }
+        guard IvritHebrewModelStore.isInstalled() else {
+            IvritHebrewDownload.shared.startAutomaticallyIfNeeded()
+            return
+        }
+        if engine == .ivritHebrew, isModelReady {
+            IvritHebrewDownload.shared.settle()
+            return
+        }
+        if IvritHebrewTranscriber.chosenLanguage() != nil {
+            loadIvritHebrewBeside()
+        } else if replaceParakeetWithIvritHebrew() {
+            return
+        } else {
+            IvritHebrewDownload.shared.fail(
+                String(localized: "Not enough memory for the Hebrew speech model. Hex is using its usual model.")
+            )
+        }
+    }
+
+    func ivritHebrewLoaded() {
+        IvritHebrewDownload.shared.settle()
+    }
+
+    func ivritHebrewFailedToLoad(_ error: Error) {
+        guard IvritHebrewSettings().isEnabled, !(error is CancellationError) else {
+            IvritHebrewDownload.shared.settle()
+            return
+        }
+        if (error as? IvritHebrewTranscriber.TranscriberError) == .notDownloaded
+            || !IvritHebrewModelStore.isInstalled() {
+            IvritHebrewDownload.shared.settle()
+            IvritHebrewDownload.shared.startAutomaticallyIfNeeded()
+            return
+        }
+        ParakeetLoadGuard(model: IvritHebrewTranscriber.loadGuardModel).setAside()
+        IvritHebrewDownload.shared.fail(
+            Self.switchNotice(for: error) ?? UserFacingError.message(for: error, context: .model)
+        )
+    }
+
     private func prepareCohereNanoAtLaunch() -> Bool {
         let loads = ParakeetLoadGuard(model: CohereNanoTranscriber.loadGuardModel)
         loads.noteLaunch()
@@ -236,7 +316,7 @@ extension DictationController {
         let hexModel: KeyboardParakeetPlan.Model? = switch engine {
         case .parakeetV2: .parakeetV2
         case .parakeetUltra: .parakeetUltra
-        case .undecided, .appleSpeech, .onDeviceRecognizer, .cohereNano: nil
+        case .undecided, .appleSpeech, .onDeviceRecognizer, .cohereNano, .ivritHebrew: nil
         }
         guard let removed = SpeechModelChoice.unpicked(
             picked: .current,
@@ -333,6 +413,12 @@ extension DictationController {
     }
 
     static func defaultTranscriber() async -> any LocalTranscribing {
+        // Settings › Labs › Hebrew dictation (ivrit.ai) takes precedence ONLY when Hebrew is active.
+        if IvritHebrewTranscriber.chosenLanguage() != nil,
+           IvritHebrewModelStore.isInstalled(),
+           IvritHebrewTranscriber.isCompiled {
+            return IvritHebrewTranscriber()
+        }
         // Settings › Labs › 14-language speech model takes precedence while enabled and ready.
         if let choice = CohereNanoTranscriber.chosenLanguage(),
            CohereNanoModelStore.isInstalled(),
@@ -425,6 +511,9 @@ extension DictationController {
         }
         if (error as? CohereNanoTranscriber.TranscriberError) == .notEnoughMemory {
             return String(localized: "Not enough memory for the 14-language speech model. Hex is using its usual model.")
+        }
+        if (error as? IvritHebrewTranscriber.TranscriberError) == .notEnoughMemory {
+            return String(localized: "Not enough memory for the Hebrew speech model. Hex is using its usual model.")
         }
         if (error as? ParakeetUltraTranscriber.TranscriberError) == .notEnoughMemory {
             return String(localized: "Not enough memory for the multilingual model. Hex is using its usual model.")

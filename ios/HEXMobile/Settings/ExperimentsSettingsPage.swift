@@ -60,6 +60,11 @@ struct ExperimentsSettingsPage: View {
         return CohereNanoSettings().isEnabled
     }
 
+    private var ivritHebrewOn: Bool {
+        _ = revision
+        return IvritHebrewSettings().isEnabled
+    }
+
     private var smartContextOn: Bool {
         _ = revision
         return FullKeyboardSettings().smartContextAutocorrect && TypingLMHardwareGate.isEligible()
@@ -93,6 +98,7 @@ struct ExperimentsSettingsPage: View {
         .animation(HexMotion.settleAnimation(reduceMotion: reduceMotion), value: keyboardThemesOn)
         .animation(HexMotion.settleAnimation(reduceMotion: reduceMotion), value: clipboardHistoryOn)
         .animation(HexMotion.settleAnimation(reduceMotion: reduceMotion), value: cohereNanoOn)
+        .animation(HexMotion.settleAnimation(reduceMotion: reduceMotion), value: ivritHebrewOn)
         .animation(HexMotion.settleAnimation(reduceMotion: reduceMotion), value: smartContextOn)
         .onAppear {
             cleanupAvailability = AppleIntelligenceCleanupAvailability.current
@@ -198,6 +204,32 @@ struct ExperimentsSettingsPage: View {
             if cohereNanoOn || CohereNanoDownload.shared.isInstalled {
                 CohereNanoStatus(download: CohereNanoDownload.shared) {
                     DictationController.shared.cohereNanoChanged()
+                    revision += 1
+                }
+            }
+
+            SettingsDivider()
+
+            SettingsToggleRow(
+                title: String(localized: "Hebrew dictation (ivrit.ai)"),
+                detail: String(localized: "Adds the עברית keyboard and transcribes Hebrew with ivrit-ai Whisper Large v3 Turbo (~886 MB on Wi-Fi)."),
+                isOn: toggleBinding(
+                    { IvritHebrewSettings().isEnabled },
+                    { enabled in
+                        IvritHebrewSettings().isEnabled = enabled
+                        if enabled {
+                            IvritHebrewDownload.shared.switchTurnedOn()
+                        } else {
+                            IvritHebrewDownload.shared.switchTurnedOff()
+                        }
+                        DictationController.shared.ivritHebrewChanged()
+                    }
+                )
+            )
+
+            if ivritHebrewOn || IvritHebrewDownload.shared.isInstalled {
+                IvritHebrewStatus(download: IvritHebrewDownload.shared) {
+                    DictationController.shared.ivritHebrewChanged()
                     revision += 1
                 }
             }

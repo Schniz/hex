@@ -13,6 +13,8 @@ packages:
     # models in the app). FluidAudio's TTS (and its GPL/CC-BY-SA G2P bundle) and its
     # NemoTextProcessing binary target stay out so HEX and HEXKeyboard stay lean.
     traits: [Diarizer]
+  TranscribeCpp:
+    path: Packages/TranscribeCpp
 settings:
   base:
     DEVELOPMENT_TEAM: 5NZ4Q7NXJ4
@@ -32,6 +34,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: FluidAudio
+      - package: TranscribeCpp
       - target: HEXKeyboard
         embed: true
       - target: HEXWidgets
@@ -126,6 +129,7 @@ targets:
     dependencies:
       # Dictation › Speech model in keyboard: Parakeet in the keyboard (KeyboardParakeet).
       - package: FluidAudio
+      - package: TranscribeCpp
     info:
       path: HEXKeyboard/Info.plist
       properties:
@@ -219,6 +223,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: FluidAudio
+      - package: TranscribeCpp
       - target: HEXKeyboardResearch
         embed: true
     configFiles:
@@ -308,6 +313,7 @@ targets:
     dependencies:
       # Dictation › Speech model in keyboard: Parakeet in the keyboard (KeyboardParakeet).
       - package: FluidAudio
+      - package: TranscribeCpp
     info:
       path: HEXResearchKeyboard/Info.plist
       properties:

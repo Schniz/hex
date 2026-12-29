@@ -1066,6 +1066,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         let innerWidth = width - 2 * inset
         let rows = characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey)
         let dvorak = layer == .letters && letters == .dvorak
+        let hebrew = layer == .letters && language == .hebrew
         // Settings › Labs › Dvorak punctuation: on the joined keyboard, row 1 keeps `,` and `.`
         // across plain text, web search, URL and email fields so `.` never jumps between row 1
         // and space, while URL keeps `/` and email keeps `@` beside space.
@@ -1128,6 +1129,17 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
             addCharacters(rows[2], row: 2, startX: left + modW + m.gap, keyWidth: lw)
         }
 
+        if hebrew {
+            // Standard iOS SI-1452 Hebrew layout: 8 letters + delete on row 0, 10 letters on row 1,
+            // 9 letters centred on row 2 with no shift or delete key.
+            let pitch = lw + m.gap
+            let deleteW = max(modW, 1.5 * pitch - m.gap)
+            add(.delete, row: 0, x: right - deleteW, w: deleteW, label: "delete")
+            addCharacters(rows[0], row: 0, startX: right - deleteW - CGFloat(rows[0].count) * pitch, keyWidth: lw)
+            addCharacters(rows[1], row: 1, startX: left, keyWidth: lw)
+            addCharacters(rows[2], row: 2, startX: centredStart(count: rows[2].count, keyWidth: lw), keyWidth: lw)
+        }
+
         // The number row on the 123 page's digit columns, whatever the letters.
         let numberRow = drawsNumberRow(m)
         if numberRow {
@@ -1135,7 +1147,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         }
 
         // Rows 1 and 2.
-        for row in 0..<2 where !dvorak {
+        for row in 0..<2 where !dvorak && !hebrew {
             let chars = rows[row]
             addCharacters(chars, row: row, startX: centredStart(count: chars.count, keyWidth: lw), keyWidth: lw)
         }
@@ -1147,7 +1159,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         let row3ModW = layer == .letters
             ? min(modW, (innerWidth - 2 * m.side - CGFloat(middle.count) * lw - CGFloat(middle.count + 1) * m.gap) / 2)
             : modW
-        if !dvorak {
+        if !dvorak && !hebrew {
             switch layer {
             case .letters:
                 add(.shift, row: 2, x: left, w: row3ModW, label: "shift")

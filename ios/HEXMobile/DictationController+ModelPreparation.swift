@@ -14,6 +14,39 @@ extension DictationController {
     /// Settings › Labs › 14-language speech model toggled, retried, or removed. Keeps the user's
     /// current engine dictating while downloading or compiling; unloads cleanly when turned off or
     /// removed while active.
+    /// Settings › Labs › Hebrew dictation (ivrit.ai) toggled, retried, or removed.
+    func ivritHebrewChanged() {
+        let settings = IvritHebrewSettings()
+        IvritHebrewDownload.shared.onInstalled = { [weak self] in
+            self?.syncIvritHebrew()
+        }
+        if settings.isEnabled {
+            ParakeetLoadGuard(model: IvritHebrewTranscriber.loadGuardModel).forget()
+            if IvritHebrewModelStore.isInstalled() {
+                IvritHebrewDownload.shared.settle()
+                if isModelReady || phase == .preparingModel {
+                    syncIvritHebrew()
+                    return
+                }
+            } else if engine != .ivritHebrew {
+                return
+            }
+        } else if engine != .ivritHebrew, isModelReady, phase != .preparingModel {
+            modelPrepGeneration &+= 1
+            return
+        }
+        switch phase {
+        case .recording, .transcribing, .requestingPermission:
+            pendingLanguagePreparation = true
+        case .modelRequired, .preparingModel, .ready, .failed:
+            if engine == .ivritHebrew, (!settings.isEnabled || !IvritHebrewModelStore.isInstalled()) {
+                transcriber = ParakeetTranscriber()
+                isModelReady = false
+            }
+            prepareModel()
+        }
+    }
+
     func cohereNanoChanged() {
         let settings = CohereNanoSettings()
         CohereNanoDownload.shared.onInstalled = { [weak self] in
@@ -94,6 +127,7 @@ extension DictationController {
         copied = false
         preparingMultilingualParakeet = false
         preparingCohereNano = false
+        preparingIvritHebrew = false
         modelPreparation = ModelPreparationProgress(
             fractionCompleted: 0,
             detail: String(localized: "Checking the speech model")
@@ -118,6 +152,9 @@ extension DictationController {
                 self.keyboardBridge.setModelInstalled(true)
                 self.isModelReady = true
                 self.transition(model: .ready)
+                if self.preparingIvritHebrew {
+                    self.ivritHebrewLoaded()
+                }
                 if self.preparingCohereNano {
                     self.cohereNanoLoaded()
                 }
@@ -130,10 +167,16 @@ extension DictationController {
                 } else {
                     self.automaticallyWarmIfNeeded()
                 }
+                self.syncIvritHebrew()
                 self.syncCohereNano()
                 self.syncMultilingualParakeet()
             } catch {
                 guard self.modelPrepGeneration == prepGen else { return }
+                if self.preparingIvritHebrew, fallbacksLeft > 0, !(error is CancellationError) {
+                    self.ivritHebrewFailedToLoad(error)
+                    self.prepareModel(fallbacksLeft: fallbacksLeft - 1)
+                    return
+                }
                 if self.preparingCohereNano, fallbacksLeft > 0, !(error is CancellationError) {
                     self.cohereNanoFailedToLoad(error)
                     self.prepareModel(fallbacksLeft: fallbacksLeft - 1)
@@ -164,7 +207,8 @@ extension DictationController {
                 self.pendingHandoff = nil
                 self.failModel(UserFacingError.message(for: error, context: .model))
                 self.publishKeyboardSnapshot()
-                // A downloaded 14-language model or Parakeet Ultra can still dictate.
+                // A downloaded Hebrew, 14-language, or Parakeet Ultra model can still dictate.
+                self.syncIvritHebrew()
                 self.syncCohereNano()
                 self.syncMultilingualParakeet()
             }
@@ -226,6 +270,7 @@ extension DictationController {
         engine = candidate.engine
         preparingMultilingualParakeet = candidate is ParakeetUltraTranscriber
         preparingCohereNano = candidate is CohereNanoTranscriber
+        preparingIvritHebrew = candidate is IvritHebrewTranscriber
         try await candidate.prepare { [weak self] progress in
             Task { @MainActor [weak self] in
                 guard let self, self.modelPrepGeneration == generation else { return }
@@ -243,6 +288,43 @@ extension DictationController {
     /// Parakeet V2 dictates and leaves no room to load Parakeet Ultra beside it (English
     /// before iOS 26): Ultra takes its place and loads as it would at launch, rather than
     /// never getting its first load. False when V2 isn't the engine.
+    func replaceParakeetWithIvritHebrew() -> Bool {
+        guard (transcriber is ParakeetTranscriber || transcriber is ParakeetUltraTranscriber),
+              phase != .preparingModel else { return false }
+        transcriber = ParakeetTranscriber()
+        isModelReady = false
+        prepareModel(candidate: IvritHebrewTranscriber())
+        return true
+    }
+
+    func loadIvritHebrewBeside() {
+        guard phase != .preparingModel else { return }
+        modelPrepGeneration &+= 1
+        let prepGen = modelPrepGeneration
+        let backgroundTime = BackgroundTime("Prepare the Hebrew speech model")
+        Task {
+            defer { backgroundTime.end() }
+            let candidate = IvritHebrewTranscriber()
+            do {
+                try await candidate.prepare { _ in }
+                guard self.modelPrepGeneration == prepGen else { return }
+                self.transcriber = candidate
+                self.engine = candidate.engine
+                self.transcriptionLanguage = await candidate.languageName
+                self.transcriptionLanguageID = await candidate.languageIdentifier
+                self.languageOffer = nil
+                self.isModelReady = true
+                self.keyboardBridge.setModelInstalled(true)
+                self.transition(model: .ready)
+                self.ivritHebrewLoaded()
+                self.publishKeyboardSnapshot()
+            } catch {
+                guard self.modelPrepGeneration == prepGen else { return }
+                self.ivritHebrewFailedToLoad(error)
+            }
+        }
+    }
+
     func replaceParakeetWithCohereNano(language: String, tokenID: Int32) -> Bool {
         guard (transcriber is ParakeetTranscriber || transcriber is ParakeetUltraTranscriber),
               phase != .preparingModel else { return false }

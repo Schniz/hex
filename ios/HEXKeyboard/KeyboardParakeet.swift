@@ -92,8 +92,8 @@ final class KeyboardParakeet {
             notedLaunch = true
             KeyboardParakeetKillGuard.noteLaunch()
         }
-        // Never load Parakeet alongside the Labs 14-language model inside the keyboard extension.
-        if KeyboardCohereNano.wantsTakeover() {
+        // Never load Parakeet alongside the Labs Hebrew or 14-language models inside the keyboard extension.
+        if KeyboardIvritHebrew.wantsTakeover() || KeyboardCohereNano.wantsTakeover() {
             releaseForOtherModel()
             return
         }
@@ -594,6 +594,11 @@ nonisolated final class FootprintPeak: @unchecked Sendable {
 @available(iOS 26.0, *)
 enum KeyboardTranscription {
     static func transcribe(_ url: URL, hints: [String], audioSeconds: Double) async throws -> (String, SpeechLanguage, String) {
+        if IvritHebrewSettings.isHebrewActive(),
+           let hebrew = await KeyboardIvritHebrew.shared.transcribe(url, audioSeconds: audioSeconds) {
+            noteLanguage(hebrew.language)
+            return (hebrew.text, hebrew.language, hebrew.engine)
+        }
         if CohereNanoSettings().isEnabled,
            let cohere = await KeyboardCohereNano.shared.transcribe(url, audioSeconds: audioSeconds) {
             noteLanguage(cohere.language)

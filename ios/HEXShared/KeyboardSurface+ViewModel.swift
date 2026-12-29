@@ -63,6 +63,9 @@ nonisolated enum KeyboardDictationBlock: Equatable, Sendable {
     /// a keyboard extension's capture (`KeyboardCaptureAvailability`). Dictation in Hex uses
     /// AVAudioEngine and still works, so the line offers Open Hex.
     case webCapture
+    /// Hex has the model and the keyboard can't load it: Open Hex once starts the warm mic,
+    /// and dictation then stays where you are.
+    case runsInHex(language: String)
 
     var line: String {
         switch self {
@@ -76,6 +79,8 @@ nonisolated enum KeyboardDictationBlock: Equatable, Sendable {
             String(localized: "Finish setting up Hex to dictate")
         case .webCapture:
             String(localized: "Lockdown Mode blocks dictation in the keyboard")
+        case .runsInHex(let language):
+            String(localized: "Open Hex once to dictate \(SpeechModelUnavailable.interfaceName(language))")
         }
     }
 
@@ -107,6 +112,8 @@ nonisolated enum KeyboardDictationBlock: Equatable, Sendable {
             return .memory
         case .opensHex(.webCapture):
             return .webCapture
+        case .opensHex(.runsInHex):
+            return .runsInHex(language: language ?? "he-IL")
         case .opensHex(.openedHex), .opensHex(nil):
             // Only before iOS 26 (`KeyboardSelfDictation.handoffReason`).
             return nil

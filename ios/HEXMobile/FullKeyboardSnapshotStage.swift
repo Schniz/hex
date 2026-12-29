@@ -232,6 +232,15 @@ struct FullKeyboardSnapshotStage: View {
             case "accents": "한"
             default: "10분 늦어요. "
             }
+        case .hebrew:
+            return switch state {
+            case "inserted": "מאחר בעשר דקות, אגיע הביתה ב-19:30. תתחילו בלעדיי."
+            case "numbers": "מאחר בעשר דקות, אגיע ב-19:3"
+            case "shift": "מאחר בעשר דקות. "
+            case "typing": "מאחר בעשר דק"
+            case "accents": "ש"
+            default: "מאחר בעשר דקות, "
+            }
         case .english:
             break
         }

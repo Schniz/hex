@@ -15,6 +15,8 @@ nonisolated enum DictationEngine: Equatable, Sendable {
     case parakeetUltra
     /// Opt-in Labs 14-language Core ML model (35 s int8_pc, auto-LID).
     case cohereNano
+    /// Opt-in Labs Hebrew Whisper Large v3 Turbo model (`ivrit-ai`, on transcribe.cpp).
+    case ivritHebrew
 
     var displayName: String {
         switch self {
@@ -23,6 +25,7 @@ nonisolated enum DictationEngine: Equatable, Sendable {
         case .parakeetV2: "Parakeet V2"
         case .parakeetUltra: "Parakeet Ultra"
         case .cohereNano: "Cohere Nano"
+        case .ivritHebrew: "ivrit.ai Hebrew"
         }
     }
 
@@ -45,7 +48,7 @@ nonisolated enum DictationEngine: Equatable, Sendable {
         switch self {
         case .appleSpeech, .onDeviceRecognizer:
             !keyboardNeedsHex
-        case .undecided, .parakeetV2, .parakeetUltra, .cohereNano:
+        case .undecided, .parakeetV2, .parakeetUltra, .cohereNano, .ivritHebrew:
             false
         }
     }

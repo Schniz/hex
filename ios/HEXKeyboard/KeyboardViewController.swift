@@ -65,7 +65,7 @@ final class KeyboardViewController: UIInputViewController {
     private var translationNoteWork: DispatchWorkItem?
     /// How long the note that a dictation went in as spoken stays up.
     static let translationNoteDuration: TimeInterval = 8
-    private var isShown = false
+    var isShown = false
     private var isSyncingFromBridge = false
     /// Retired while a newer Hex keyboard sits over this one in the same field (`KeyboardsOnScreen`):
     /// keeps listening and restores its surface if the newer one goes away.
@@ -101,7 +101,7 @@ final class KeyboardViewController: UIInputViewController {
     /// What `scheduleLaunchWork` will still run once the keys are up.
     private var launchWork: [DispatchWorkItem] = []
     /// iOS warned this keyboard about memory: optional work stays off.
-    private var memoryWarned = false
+    var memoryWarned = false
     /// The launch's optional work ran: Translation's languages may be listed from now on.
     var mayRunOptionalWork = false
     var languageSignature: String?
@@ -212,10 +212,16 @@ final class KeyboardViewController: UIInputViewController {
             // Settings › Dictation › Speech model in keyboard: last, and it loads off the main thread.
             // After a memory warning it loads nothing, and says so.
             if let self, self.isShown, self.hasFullAccess {
-                if KeyboardCohereNano.wantsTakeover() {
+                if KeyboardIvritHebrew.wantsTakeover() {
+                    KeyboardParakeet.shared.releaseForOtherModel()
+                    KeyboardCohereNano.shared.releaseIfUnused()
+                    KeyboardIvritHebrew.shared.warmUp(memoryWarned: self.memoryWarned)
+                } else if KeyboardCohereNano.wantsTakeover() {
+                    KeyboardIvritHebrew.shared.releaseIfUnused()
                     KeyboardParakeet.shared.releaseForOtherModel()
                     KeyboardCohereNano.shared.warmUp(memoryWarned: self.memoryWarned)
                 } else {
+                    KeyboardIvritHebrew.shared.releaseIfUnused()
                     KeyboardCohereNano.shared.releaseIfUnused()
                     KeyboardParakeet.shared.warmUp(memoryWarned: self.memoryWarned)
                 }
@@ -1343,6 +1349,7 @@ final class KeyboardViewController: UIInputViewController {
             let change: String = switch reason {
             case nil: "dictating in the keyboard"
             case .speechModel, .languageUnavailable: "speech model missing here, Dictate says so"
+            case .runsInHex: "the model runs in Hex, Dictate says so with Open Hex"
             case .webCapture: "no WebKit microphone here (Lockdown Mode), Dictate says so with Open Hex"
             case .memory, .openedHex: "short of memory, Dictate says so with Open Hex"
             }

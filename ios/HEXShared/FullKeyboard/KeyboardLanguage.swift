@@ -33,6 +33,8 @@ import Foundation
 /// Korean is the standard two-set (Dubeolsik, 두벌식) layout, whose syllables `HangulComposer`
 /// composes as the jamo are typed; it is offered only while Settings › Labs › Korean
 /// keyboard is on.
+/// Hebrew is the standard Israeli SI-1452 layout (8, 10, 9 letters, delete ending row 1, no
+/// shift key); it is offered only while Settings › Labs › Hebrew dictation is on.
 nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     case english = "en"
     case norwegian = "nb"
@@ -55,6 +57,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     case greek = "el"
     case serbianLatin = "sr-Latn"
     case korean = "ko"
+    case hebrew = "he"
 
     /// Its own name, as Apple's keyboard list shows it.
     var displayName: String {
@@ -80,6 +83,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         case .greek: "Ελληνικά"
         case .serbianLatin: "Srpski"
         case .korean: "한국어"
+        case .hebrew: "עברית"
         }
     }
 
@@ -93,10 +97,11 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     }
 
     /// The label on the key that returns from numbers/symbols or emoji to this language's letter
-    /// layer ("한글" on Korean, matching Apple's Korean keyboard; "ABC" elsewhere).
+    /// layer ("한글" on Korean, matching Apple's Korean keyboard; "אבג" on Hebrew; "ABC" elsewhere).
     var lettersKeyLabel: String {
         switch self {
         case .korean: "한글"
+        case .hebrew: "אבג"
         default: "ABC"
         }
     }
@@ -133,13 +138,14 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         case .greek: "el-GR"
         case .serbianLatin: "sr-Latn-RS"
         case .korean: "ko-KR"
+        case .hebrew: "he-IL"
         }
     }
 
     /// Latin letters, so another Latin-script language can be autocorrected on its keys
-    /// (bilingual autocorrect). Russian's and Ukrainian's are Cyrillic, Greek's Greek, and
-    /// Korean's Hangul.
-    var isLatin: Bool { self != .russian && self != .ukrainian && self != .greek && self != .korean }
+    /// (bilingual autocorrect). Russian's and Ukrainian's are Cyrillic, Greek's Greek,
+    /// Korean's Hangul, and Hebrew's Hebrew.
+    var isLatin: Bool { self != .russian && self != .ukrainian && self != .greek && self != .korean && self != .hebrew }
 
     /// Apple's Czech and Slovak keyboards type on the same keys ("QWERTZ – Czech/Slovak" and
     /// "QWERTY – Czech/Slovak", the ´ and ˇ keys ending rows 2 and 3; iOS 26.5 and 27.2
@@ -261,7 +267,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         // QWERTZ it always typed on as the default.
         case .serbianLatin: [.qwertz, .qwerty, .azerty]
         // Apple's one Swedish layout, "QWERTY-Swedish-Finnish" (InputMode_sv, iOS 27.2 runtime).
-        case .norwegian, .swedish, .russian, .ukrainian, .greek, .korean: [.own]
+        case .norwegian, .swedish, .russian, .ukrainian, .greek, .korean, .hebrew: [.own]
         }
     }
 
@@ -335,6 +341,9 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         // consonants (ㅂㅈㄷㄱㅅ) and ㅐㅔ (`HangulComposer.shifted`); each syllable is composed as
         // it is typed, not typed as a jamo.
         case .korean: ["ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", "ㅋㅌㅊㅍㅠㅜㅡ"]
+        // Standard Israeli SI-1452 Hebrew layout (8, 10, 9 letters), matching Apple's iOS Hebrew
+        // keyboard: delete ends row 1, no shift key on row 3.
+        case .hebrew: ["קראטוןםפ", "שדגכעיחלךף", "זסבהנמצתץ"]
         }
     }
 
@@ -629,6 +638,17 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         case .korean:
             // Hangul's letters hold nothing: a syllable is composed from the keys.
             [:]
+        case .hebrew:
+            // Common niqqud/dagesh variants on held Hebrew consonants and vowels.
+            [
+                "ש": ["ש", "ש\u{05C1}", "ש\u{05C2}"],
+                "ו": ["ו", "ו\u{05B9}", "ו\u{05BC}"],
+                "פ": ["פ", "פ\u{05BC}"],
+                "ב": ["ב", "ב\u{05BC}"],
+                "כ": ["כ", "כ\u{05BC}"],
+                "א": ["א", "א\u{05B7}", "א\u{05B8}"],
+                "ת": ["ת", "ת\u{05BC}"],
+            ]
         }
     }
 
@@ -758,6 +778,10 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
             [
                 "\"": ["\"", "»", "«", "”", "“", "„"],
             ]
+        case .hebrew:
+            [
+                "$": ["$", "₪", "€", "£", "¥", "₩", "₽", "¢"],
+            ]
         }
     }
 
@@ -789,6 +813,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         // No dictionary: Hangul is composed, not spelled, and never autocorrected into another
         // language.
         case .korean: []
+        case .hebrew: ["he_IL", "he"]
         }
     }
 
@@ -830,7 +855,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         case .hungarian:
             ["az", "és", "is", "de", "ha", "ez", "el", "ki", "be", "rá", "én", "te", "mi", "ne", "se"]
         case .norwegian, .swedish, .german, .french, .frenchCanadian, .frenchSwiss, .portuguese, .polish,
-             .czech, .slovak, .dutch, .romanian, .russian, .ukrainian, .greek, .serbianLatin, .korean:
+             .czech, .slovak, .dutch, .romanian, .russian, .ukrainian, .greek, .serbianLatin, .korean, .hebrew:
             []
         }
     }
@@ -860,7 +885,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
             ]
         case .english, .norwegian, .swedish, .spanish, .german, .french, .frenchCanadian, .frenchSwiss,
              .portuguese, .polish, .czech, .slovak, .hungarian, .dutch, .romanian, .russian, .ukrainian,
-             .greek, .serbianLatin, .korean:
+             .greek, .serbianLatin, .korean, .hebrew:
             [:]
         }
     }
@@ -873,7 +898,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         case .italian: ["e": "è", "ce": "c'è"]
         case .english, .norwegian, .swedish, .spanish, .german, .french, .frenchCanadian, .frenchSwiss,
              .portuguese, .polish, .czech, .slovak, .hungarian, .dutch, .romanian, .russian, .ukrainian,
-             .greek, .serbianLatin, .korean:
+             .greek, .serbianLatin, .korean, .hebrew:
             [:]
         }
     }
@@ -897,6 +922,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         case .azerty: [0.0, 0.0, 2.0]
         case .dvorak: [1.85, 0.0, 1.33]
         case .own where self == .ukrainian || self == .greek || typesOnCzechKeys: [0.0, 0.0, 1.0]
+        case .own where self == .hebrew: [0.5, 0.0, 0.5]
         case .qwerty where typesOnCzechKeys: [0.0, 0.0, 1.0]
         default: [0.0, 0.5, 1.5]
         }
@@ -914,7 +940,8 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     /// Apple's keyboard for the region: QWERTY in Canada, QWERTZ in Switzerland, else AZERTY.
     static func matching(
         _ identifier: String,
-        koreanEnabled: Bool = KoreanKeyboardExperiment.isEnabled
+        koreanEnabled: Bool = KoreanKeyboardExperiment.isEnabled,
+        hebrewEnabled: Bool = IvritHebrewSettings.isEnabled
     ) -> KeyboardLanguage? {
         let parts = identifier.lowercased()
             .split(whereSeparator: { $0 == "-" || $0 == "_" })
@@ -944,17 +971,18 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
         case "el": return .greek
         case "sr": return parts.contains("latn") ? .serbianLatin : nil
         case "ko": return koreanEnabled ? .korean : nil
+        case "he", "iw": return hebrewEnabled ? .hebrew : nil
         default: return nil
         }
     }
 
     /// The languages Settings › Keyboard › Languages may offer: 한국어 only while its experiment
-    /// is on, so off it is not listed, Automatic never picks it, and a stored "ko" is ignored
-    /// (`LanguageSettings.keyboardLanguages`).
+    /// is on, and עברית only while Labs › Hebrew dictation is on.
     static func selectable(
-        koreanEnabled: Bool = KoreanKeyboardExperiment.isEnabled
+        koreanEnabled: Bool = KoreanKeyboardExperiment.isEnabled,
+        hebrewEnabled: Bool = IvritHebrewSettings.isEnabled
     ) -> [KeyboardLanguage] {
-        allCases.filter { $0 != .korean || koreanEnabled }
+        allCases.filter { ($0 != .korean || koreanEnabled) && ($0 != .hebrew || hebrewEnabled) }
     }
 
     /// The layouts of the iPhone's own keyboards, then of its preferred languages, in that

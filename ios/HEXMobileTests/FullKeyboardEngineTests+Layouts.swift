@@ -407,8 +407,8 @@ extension FullKeyboardEngineTests {
             }
             // Russian and Ukrainian have no Latin letters: press their own а and hold their own
             // е (Ukrainian's ʼ, its only key with long-press options); Greek its α and ε; Korean
-            // its ㅂ (Hangul holds nothing).
-            let first = language == .korean ? "ㅂ" : language == .greek ? "α" : language.isLatin ? "a" : "а"
+            // its ㅂ (Hangul holds nothing); Hebrew its א and ש.
+            let first = language == .hebrew ? "א" : language == .korean ? "ㅂ" : language == .greek ? "α" : language.isLatin ? "a" : "а"
             for (id, kind) in [KeyKind.character(first), .space, .delete].enumerated() {
                 let key = view.engine.layout.key(kind)!
                 let sample = TypingLogTouchSample(point: CGPoint(x: key.frame.midX, y: key.frame.midY), timestamp: 0)
@@ -425,6 +425,7 @@ extension FullKeyboardEngineTests {
             case .czech: "r"
             case .greek: "ε"
             case .korean: "ㅂ"
+            case .hebrew: "ש"
             default: "e"
             }
             view.debugHoldAccent(held, selectIndex: 1)

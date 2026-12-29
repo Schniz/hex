@@ -85,7 +85,12 @@ extension KeyboardLayout {
             leftEdge = edges.0
             rightEdge = edges.1
         }
-        _ = addRow(rows[1], row: 1, leftStart: left + p / 2, rightEnd: right - p / 2)
+        let row1Edges = addRow(rows[1], row: 1, leftStart: left + p / 2, rightEnd: right - p / 2)
+        // On Hebrew (row 0 has 8 keys, row 1 has 10), bound the split edges and strip
+        // width by row 1 so the strip slots keep room on the unfolded Duo.
+        let useRow1Edges = language == .hebrew && rows[1].count > rows[0].count
+        let splitLeftEdge = useRow1Edges ? max(leftEdge, row1Edges.0) : leftEdge
+        let splitRightEdge = useRow1Edges ? min(rightEdge, row1Edges.1) : rightEdge
 
         // Row 3: shift (or the page switch) and delete at the sides, the middle keys a key and a
         // half in from each side.
@@ -113,7 +118,7 @@ extension KeyboardLayout {
         }
         // With the experiment, a semicolon sits just before the left space bar, which keeps
         // ending where it did, where the bar holds a key and a space besides.
-        var leftSpaceW = max(G.keyWidth, leftEdge - x)
+        var leftSpaceW = max(G.keyWidth, splitLeftEdge - x)
         if punctuation, leftSpaceW >= 2 * G.keyWidth + G.gap {
             add(.character(";"), row: 3, x: x, w: G.keyWidth, label: ";", rightHalf: false, shifted: ":")
             x += G.keyWidth + G.gap
@@ -127,9 +132,9 @@ extension KeyboardLayout {
         }
         trailing.append((.returnKey, G.returnWidth, "return"))
         let trailingWidth = trailing.reduce(0) { $0 + $1.1 + G.gap }
-        let spaceRightWidth = max(G.keyWidth, right - rightEdge - trailingWidth)
-        add(.space, row: 3, x: rightEdge, w: spaceRightWidth, label: "space", rightHalf: true)
-        x = rightEdge + spaceRightWidth + G.gap
+        let spaceRightWidth = max(G.keyWidth, right - splitRightEdge - trailingWidth)
+        add(.space, row: 3, x: splitRightEdge, w: spaceRightWidth, label: "space", rightHalf: true)
+        x = splitRightEdge + spaceRightWidth + G.gap
         for (kind, w, label) in trailing {
             add(kind, row: 3, x: x, w: w, label: label, rightHalf: true)
             x += w + G.gap
@@ -168,7 +173,7 @@ extension KeyboardLayout {
         if placement.isInStrip {
             keys.append(stripHexKey(width: width, metrics: m, inset: inset, placement: placement))
         }
-        return (keys, SplitGeometry(leftEdge: leftEdge, rightEdge: rightEdge))
+        return (keys, SplitGeometry(leftEdge: splitLeftEdge, rightEdge: splitRightEdge))
     }
 }
 

@@ -195,6 +195,8 @@ final class DictationController {
     @ObservationIgnored var preparingMultilingualParakeet = false
     /// Whether the preparation now running picked the Labs 14-language model, for its failure path.
     @ObservationIgnored var preparingCohereNano = false
+    /// Whether the preparation now running picked the Labs Hebrew (ivrit.ai) model, for its failure path.
+    @ObservationIgnored var preparingIvritHebrew = false
 
     init(
         audio: (any AudioManaging)? = nil,
@@ -280,6 +282,9 @@ final class DictationController {
         if autoPrepareOnInit {
             CohereNanoDownload.shared.onInstalled = { [weak self] in
                 self?.syncCohereNano()
+            }
+            IvritHebrewDownload.shared.onInstalled = { [weak self] in
+                self?.syncIvritHebrew()
             }
             // At launch no dictation is running, so any Hex Live Activity is left over.
             liveActivity.endImmediately()

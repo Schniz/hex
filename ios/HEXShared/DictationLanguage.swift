@@ -125,10 +125,11 @@ nonisolated struct LanguageSettings {
                 ?? []
             var seen = Set<KeyboardLanguage>()
             let koreanEnabled = KoreanKeyboardExperiment.isEnabled(in: defaults)
+            let hebrewEnabled = IvritHebrewSettings.isEnabled(in: defaults)
             return stored.compactMap(KeyboardLanguage.init(rawValue:))
                 .filter { seen.insert($0).inserted }
-                // 한국어 is ignored while its experiment is off, even if it was stored before.
-                .filter { $0 != .korean || koreanEnabled }
+                // 한국어 is ignored while its experiment is off; עברית while Labs › Hebrew dictation is off.
+                .filter { ($0 != .korean || koreanEnabled) && ($0 != .hebrew || hebrewEnabled) }
         }
         nonmutating set {
             var seen = Set<KeyboardLanguage>()
@@ -163,7 +164,10 @@ nonisolated struct LanguageSettings {
             guard let language = defaults?.string(forKey: Key.currentKeyboardLanguage)
                 .flatMap(KeyboardLanguage.init(rawValue:)) else { return nil }
             let koreanEnabled = KoreanKeyboardExperiment.isEnabled(in: defaults)
-            return language == .korean && !koreanEnabled ? nil : language
+            let hebrewEnabled = IvritHebrewSettings.isEnabled(in: defaults)
+            if language == .korean && !koreanEnabled { return nil }
+            if language == .hebrew && !hebrewEnabled { return nil }
+            return language
         }
         nonmutating set { defaults?.set(newValue?.rawValue, forKey: Key.currentKeyboardLanguage) }
     }
@@ -196,10 +200,11 @@ nonisolated struct LanguageSettings {
         let chosen = keyboardLanguages
         guard chosen.count > 1 else { return nil }
         let koreanEnabled = KoreanKeyboardExperiment.isEnabled(in: defaults)
+        let hebrewEnabled = IvritHebrewSettings.isEnabled(in: defaults)
         if !dictationFollowsKeyboard {
             if osMajorVersion >= 26 { return nil }
             if let own = automaticDictationLanguage ?? preferred.first,
-               KeyboardLanguage.matching(own, koreanEnabled: koreanEnabled) == nil {
+               KeyboardLanguage.matching(own, koreanEnabled: koreanEnabled, hebrewEnabled: hebrewEnabled) == nil {
                 return nil
             }
         }
@@ -217,8 +222,9 @@ nonisolated struct LanguageSettings {
     ) -> String? {
         var preferred = preferred
         let koreanEnabled = KoreanKeyboardExperiment.isEnabled(in: defaults)
+        let hebrewEnabled = IvritHebrewSettings.isEnabled(in: defaults)
         if let picked = recentDictationLanguages.first(where: {
-            KeyboardLanguage.matching($0, koreanEnabled: koreanEnabled)?.baseLanguage == language.baseLanguage
+            KeyboardLanguage.matching($0, koreanEnabled: koreanEnabled, hebrewEnabled: hebrewEnabled)?.baseLanguage == language.baseLanguage
         }) {
             preferred.insert(picked, at: 0)
         }

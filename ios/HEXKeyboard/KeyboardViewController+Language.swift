@@ -43,10 +43,12 @@ extension KeyboardViewController {
         let translationLanguages = Self.translationLanguages
         let hinglish = HinglishSettings().isEnabled
         let greeklish = GreeklishSettings().isEnabled
+        let ivritHebrew = IvritHebrewSettings().isEnabled
+        let currentKeyboard = settings.currentKeyboardLanguage?.rawValue ?? ""
         let signature = [
             explicit ?? "", automatic ?? "", recent.joined(separator: ","), removed.joined(separator: ","),
             "\(supported.count)",
-            target ?? "", "\(hinglish)", "\(greeklish)",
+            target ?? "", "\(hinglish)", "\(greeklish)", "\(ivritHebrew)", currentKeyboard,
             translationLanguage ?? "", "\(translationLanguages?.count ?? -1)",
         ].joined(separator: "|")
         guard signature != languageSignature else { return }
@@ -68,6 +70,15 @@ extension KeyboardViewController {
             )
         } ?? []
         if viewModel.translationTargetChoices != targets { viewModel.translationTargetChoices = targets }
+        if isShown, hasFullAccess, mayRunOptionalWork {
+            if KeyboardIvritHebrew.wantsTakeover() {
+                KeyboardParakeet.shared.releaseForOtherModel()
+                KeyboardCohereNano.shared.releaseIfUnused()
+                KeyboardIvritHebrew.shared.warmUp(memoryWarned: memoryWarned)
+            } else {
+                KeyboardIvritHebrew.shared.releaseIfUnused()
+            }
+        }
         listTranslationLanguagesIfNeeded()
     }
 

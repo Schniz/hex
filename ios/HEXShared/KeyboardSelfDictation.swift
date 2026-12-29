@@ -19,6 +19,8 @@ nonisolated struct KeyboardSelfDictation {
         /// (`KeyboardCaptureAvailability`): iOS Lockdown Mode turns `getUserMedia` and Web Audio
         /// off, so nothing the keyboard does can record. Dictation in Hex still works.
         case webCapture
+        /// The language's model is in Hex and doesn't fit in the keyboard (Labs › Hebrew dictation).
+        case runsInHex
         /// Hex saw the keyboard open it for a dictation, whatever the keyboard's reason.
         case openedHex
     }
@@ -82,6 +84,14 @@ nonisolated struct KeyboardSelfDictation {
         // tap can say so with Open Hex instead of failing through the capture.
         if KeyboardCaptureAvailability(defaults: defaults).isUnavailable { return .webCapture }
         let languages = LanguageSettings(defaults: defaults)
+        // Labs › Hebrew dictation has its own model, so Apple's doesn't matter. Hex takes over
+        // only if the model once took the keyboard down, or isn't downloaded.
+        if IvritHebrewSettings.isHebrewActive(settings: languages, defaults: defaults) {
+            let tookKeyboardDown = ParakeetLoadGuard(
+                model: "keyboardIvritHebrew", defaults: defaults ?? .standard
+            ).lastLoadWasInterrupted
+            return tookKeyboardDown || !IvritHebrewModelStore.isInstalled() ? .runsInHex : nil
+        }
         if languages.keyboardNeedsHex(now: now) {
             return languages.keyboardLanguageUnavailable ? .languageUnavailable : .speechModel
         }
