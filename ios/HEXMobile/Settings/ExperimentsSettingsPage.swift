@@ -207,32 +207,6 @@ struct ExperimentsSettingsPage: View {
                     revision += 1
                 }
             }
-
-            SettingsDivider()
-
-            SettingsToggleRow(
-                title: String(localized: "Hebrew dictation (ivrit.ai)"),
-                detail: String(localized: "Adds the עברית keyboard and transcribes Hebrew with ivrit-ai Whisper Large v3 Turbo (~886 MB on Wi-Fi)."),
-                isOn: toggleBinding(
-                    { IvritHebrewSettings().isEnabled },
-                    { enabled in
-                        IvritHebrewSettings().isEnabled = enabled
-                        if enabled {
-                            IvritHebrewDownload.shared.switchTurnedOn()
-                        } else {
-                            IvritHebrewDownload.shared.switchTurnedOff()
-                        }
-                        DictationController.shared.ivritHebrewChanged()
-                    }
-                )
-            )
-
-            if ivritHebrewOn || IvritHebrewDownload.shared.isInstalled {
-                IvritHebrewStatus(download: IvritHebrewDownload.shared) {
-                    DictationController.shared.ivritHebrewChanged()
-                    revision += 1
-                }
-            }
         }
     }
 
@@ -366,6 +340,32 @@ struct ExperimentsSettingsPage: View {
                 detail: String(localized: "Adds 한국어, composing syllables as you type"),
                 isOn: keyboardBinding(\.koreanKeyboard)
             )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
+                title: String(localized: "Hebrew dictation (ivrit.ai)"),
+                detail: String(localized: "Adds the עברית keyboard and transcribes Hebrew with ivrit-ai Whisper Large v3 Turbo (~886 MB on Wi-Fi)."),
+                isOn: toggleBinding(
+                    { IvritHebrewSettings().isEnabled },
+                    { enabled in
+                        IvritHebrewSettings().isEnabled = enabled
+                        if enabled {
+                            IvritHebrewDownload.shared.switchTurnedOn()
+                        } else {
+                            IvritHebrewDownload.shared.switchTurnedOff()
+                        }
+                        DictationController.shared.ivritHebrewChanged()
+                    }
+                )
+            )
+
+            if ivritHebrewOn || IvritHebrewDownload.shared.isInstalled {
+                IvritHebrewStatus(download: IvritHebrewDownload.shared) {
+                    DictationController.shared.ivritHebrewChanged()
+                    revision += 1
+                }
+            }
 
             SettingsDivider()
 
