@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds a Spatial autocorrect model (HEXKeyboard/TypingModel/<lang>.hextm) from Google
 Books Ngram v3 (2020-02-17, CC BY 3.0) word and word-pair counts, keeping only words a
-word list knows: SCOWL (sizes up to 70) for English, RLA-ES (LibreOffice's es_ES and
+word list knows: SCOWL (sizes up to 70) for English, none for Hebrew (the counts alone), RLA-ES (LibreOffice's es_ES and
 es_MX Hunspell dictionaries, used under their MPL 1.1 option) for Spanish. Counts are summed over 1980-2019.
 
 English also takes two things the books can't give it:
@@ -60,13 +60,15 @@ Costs are -ln(p) in eighths of a nat, clamped to 255: P(word), and P(second | fi
 import gzip, math, multiprocessing, os, re, struct, subprocess, sys, tarfile, unicodedata, urllib.request
 
 BASE = "https://storage.googleapis.com/books/ngrams/books/20200217"
-FILES = {"en": ("eng", 24, 589), "es": ("spa", 3, 73)}
+FILES = {"en": ("eng", 24, 589), "es": ("spa", 3, 73), "he": ("heb", 1, 10)}
 SCOWL = "https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/scowl-2020.12.07.tar.gz"
 RLA_ES = "https://raw.githubusercontent.com/LibreOffice/dictionaries/master/es/"
 RLA_ES_LOCALES = ("es_ES", "es_MX")
 FIRST_YEAR = 1980
-MAX_WORDS = {"en": 100_000, "es": 110_000, "pl": 150_000}
+MAX_WORDS = {"en": 100_000, "es": 110_000, "he": 150_000, "pl": 150_000}
 MAX_BYTES = 3_600_000      # the whole model
+HEBREW_VALID_WORDS = 250_000
+MIN_VALID = 40             # rarer forms in the books are mostly misreadings
 MIN_PAIR = 2_000           # pairs rarer than this (1980-2019) can't make the cut
 # SCOWL's lists of names and other words it spells with a capital: their words spelled with
 # one capital first ("Monday", "Mary", "London"), NAME_LETTERS letters or more, join the English
@@ -90,7 +92,8 @@ NEWS_SITES = 100   # a word the vocabulary lacks joins when this many news sites
 # swipes) and slid taps ("Asa" for an "a" dragged a little too far and back).
 NAME_LETTERS = 4
 LETTERS = {"en": "abcdefghijklmnopqrstuvwxyz'", "es": "abcdefghijklmnopqrstuvwxyzñáéíóúü",
-           "pl": "abcdefghijklmnopqrstuvwxyząćęłńóśźż"}
+           "pl": "abcdefghijklmnopqrstuvwxyząćęłńóśźż",
+           "he": "אבגדהוזחטיךכלםמןנסעףפץצקרשת"}
 # Base letters NFD doesn't give: ł has no decomposition.
 BASES = {"ł": "l"}
 CONTRACTIONS = {"en": {
@@ -245,6 +248,10 @@ def word_list(lang, work):
                         if w == w[:1].upper() + w[1:].lower() and len(w.replace("'", "")) >= NAME_LETTERS:
                             words.add(w.lower())
         return (words | set(scowl_spellings(work))).__contains__
+    if lang == "he":
+        # No list: Hspell is AGPL, and prefixes (ו, ה, ב, ש) make forms no short list holds. The
+        # MAX_WORDS commonest forms in the books are the vocabulary.
+        return lambda w: True
     from spylls.hunspell import Dictionary
     dictionaries = []
     for locale in RLA_ES_LOCALES:
@@ -438,6 +445,12 @@ def main(lang, work, out_path):
             if spelling != w:
                 spellings[w] = spelling
     write_model(lang, vocab, total, pairs, out_path)
+    if lang == "he":
+        # The next forms by count are words too, only not offered: autocorrect leaves them alone.
+        rest = sorted(counts, key=lambda w: (-counts[w], w))[MAX_WORDS[lang]: MAX_WORDS[lang] + HEBREW_VALID_WORDS]
+        with open(os.path.splitext(out_path)[0] + ".valid", "wb") as f:
+            for w in sorted(w for w in rest if counts[w] >= MIN_VALID):
+                f.write(w + b"\t" + str(cost(counts[w] / total)).encode() + b"\n")
     if spellings:
         # Beside the model: word<TAB>spelling, sorted by UTF-8 bytes, as the capitals lists are.
         with open(os.path.splitext(out_path)[0] + ".spellings", "w", encoding="utf-8", newline="\n") as f:

@@ -4,9 +4,9 @@ Part of [Hex for iPhone](../README.md).
 
 The app shows these under Settings › Acknowledgements (`HEXMobile/AcknowledgementsView.swift`).
 
-- **Google Books Ngram data:** English, Spanish, German, French and Italian keyboard
+- **Google Books Ngram data:** English, Spanish, German, French, Italian and Hebrew keyboard
   word and word-pair frequencies (.hextm), English, German, French and Italian capitalization
-  shares (.names/.capitals), and French and Italian validity lists (.valid) come from Google
+  shares (.names/.capitals), and French, Italian and Hebrew validity lists (.valid) come from Google
   Books Ngram Viewer, version 3 (2020-02-17), by Google and the Google Books Ngram
   contributors (https://storage.googleapis.com/books/ngrams/books/datasetsv3.html),
   licensed under Creative Commons Attribution 3.0 Unported
