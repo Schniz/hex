@@ -1007,6 +1007,7 @@ final class AutocorrectEngine {
     /// beyond `UITextChecker`'s title-case answer (`hasTwoLetterNameEvidence`).
     func knowsAsTyped(_ token: String) -> Bool {
         let lower = token.lowercased()
+        if language == .hebrew && Self.hasHebrewJoiners(token) { return true }
         if Self.shorthandAllowlist.contains(lower) || learnedWords.contains(lower)
             || lexiconTerms.contains(where: { $0.lowercased() == lower })
             || learning.dictationWords.contains(where: { mayOffer($0) && $0.lowercased() == lower }) {
@@ -1082,9 +1083,7 @@ final class AutocorrectEngine {
         // A word that may not be offered, typed in full, is a word you meant: never corrected
         // into another (as on Android: blocked by the current setting, or after its expression's
         // first word).
-        if offensiveWords.blocks(lower, allowSwearing: allowsSwearing, after: Self.previousWord(beforeInput ?? "", token: token)) {
-            return nil
-        }
+        if blocksTypedWord(token, lower: lower) { return nil }
         // A typo you fixed the same way at least twice (Learn how I type), unless what you
         // typed is a real word: then it is only suggested.
         if let learned = learning.typos[lower], mayOffer(learned, replacing: token), !checker.isWordValid(token) {

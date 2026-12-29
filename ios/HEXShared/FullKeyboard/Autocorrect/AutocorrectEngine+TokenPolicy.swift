@@ -4,6 +4,25 @@ import UIKit
 extension AutocorrectEngine {
     // MARK: - Token inspection
 
+    /// Characters Hebrew keeps inside a word: geresh (׳), gershayim (״) and an apostrophe
+    /// (ג'ינס); the last is read as ' by `SmartPunctuation.plain` before tokenizing.
+    static func joinsWord(_ character: Character) -> Bool {
+        character == "'" || character == "\u{2019}" || character == "\u{05F3}" || character == "\u{05F4}"
+    }
+
+    /// Whether `token` has a joiner the Hebrew model's alphabet and tap decoder don't read:
+    /// geresh (׳), gershayim (״) or an apostrophe (ג'ינס). Autocorrect leaves such tokens as typed.
+    static func hasHebrewJoiners(_ token: String) -> Bool {
+        token.contains { joinsWord($0) }
+    }
+
+    /// Whether `token` typed in full may not be autocorrected: an offensive word under the
+    /// current setting, or a Hebrew word with geresh, gershayim or an apostrophe.
+    func blocksTypedWord(_ token: String, lower: String) -> Bool {
+        offensiveWords.blocks(lower, allowSwearing: allowsSwearing, after: Self.previousWord(beforeInput ?? "", token: token))
+            || (language == .hebrew && Self.hasHebrewJoiners(token))
+    }
+
     /// Extracts the active word right before the caret, returning `nil` inside URLs, handles, paths, or numbers.
     static func currentToken(in beforeInput: String?) -> String? {
         guard let beforeInput, !beforeInput.isEmpty else { return nil }
@@ -17,7 +36,7 @@ extension AutocorrectEngine {
         while start > beforeInput.startIndex {
             let prev = beforeInput.index(before: start)
             let ch = beforeInput[prev]
-            if ch.isLetter || (ch == "'" && prev > beforeInput.startIndex && beforeInput[beforeInput.index(before: prev)].isLetter) {
+            if ch.isLetter || (Self.joinsWord(ch) && prev > beforeInput.startIndex && beforeInput[beforeInput.index(before: prev)].isLetter) {
                 start = prev
             } else {
                 break

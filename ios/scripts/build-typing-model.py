@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Builds a Spatial autocorrect model (HEXKeyboard/TypingModel/<lang>.hextm) from Google
 Books Ngram v3 (2020-02-17, CC BY 3.0) word and word-pair counts, keeping only words a
-word list knows: SCOWL (sizes up to 70) for English, none for Hebrew (the counts alone), RLA-ES (LibreOffice's es_ES and
+word list knows: SCOWL (sizes up to 70) for English, none for Hebrew (the counts alone, minus
+junk like letter runs), RLA-ES (LibreOffice's es_ES and
 es_MX Hunspell dictionaries, used under their MPL 1.1 option) for Spanish. Counts are summed over 1980-2019.
 
 English also takes two things the books can't give it:
@@ -96,6 +97,19 @@ LETTERS = {"en": "abcdefghijklmnopqrstuvwxyz'", "es": "abcdefghijklmnopqrstuvwxy
            "he": "אבגדהוזחטיךכלםמןנסעףפץצקרשת"}
 # Base letters NFD doesn't give: ł has no decomposition.
 BASES = {"ł": "l"}
+
+
+def hebrew_junk(word):
+    """A whole word of one letter repeated three or more times (ייי, אאאא), or a run of four
+    or more identical letters (אאאאאא, יייייי): the books' misreadings. Real Hebrew words
+    with three letters in a row (בבבל "in Babylon", מושתתת "based") stay."""
+    if not isinstance(word, str):
+        word = word.decode("utf-8", "replace")
+    if len(word) >= 3 and len(set(word)) == 1:
+        return True
+    return re.search(r"(.)\1{3,}", word) is not None
+
+
 CONTRACTIONS = {"en": {
     "don't": "do not", "doesn't": "does not", "didn't": "did not", "can't": "can not", "won't": "will not",
     "isn't": "is not", "aren't": "are not", "wasn't": "was not", "weren't": "were not", "haven't": "have not",
@@ -250,8 +264,9 @@ def word_list(lang, work):
         return (words | set(scowl_spellings(work))).__contains__
     if lang == "he":
         # No list: Hspell is AGPL, and prefixes (ו, ה, ב, ש) make forms no short list holds. The
-        # MAX_WORDS commonest forms in the books are the vocabulary.
-        return lambda w: True
+        # MAX_WORDS commonest forms in the books are the vocabulary, minus the books' junk
+        # (repeated letters such as אאאאאא or יייי; real triple letters like בבבל stay).
+        return lambda w: not hebrew_junk(w)
     from spylls.hunspell import Dictionary
     dictionaries = []
     for locale in RLA_ES_LOCALES:
@@ -395,9 +410,11 @@ def main(lang, work, out_path):
         for line in open(p, "rb"):
             w, c = line.rstrip(b"\n").split(b"\t")
             counts[w] = counts.get(w, 0) + int(c)
+    if lang == "he":
+        counts = {w: c for w, c in counts.items() if not hebrew_junk(w)}
     total = sum(counts.values())
     vocab_path = os.path.join(work, "vocab.tsv")
-    if not os.path.exists(vocab_path):
+    if lang == "he" or not os.path.exists(vocab_path):
         ranked = sorted(counts, key=lambda w: (-counts[w], w))[: MAX_WORDS[lang] * 4]
         texts = [w.decode("utf-8") for w in ranked]
         word_list(lang, work)  # downloads the list once, before the workers read it
@@ -447,7 +464,8 @@ def main(lang, work, out_path):
     write_model(lang, vocab, total, pairs, out_path)
     if lang == "he":
         # The next forms by count are words too, only not offered: autocorrect leaves them alone.
-        rest = sorted(counts, key=lambda w: (-counts[w], w))[MAX_WORDS[lang]: MAX_WORDS[lang] + HEBREW_VALID_WORDS]
+        in_vocab = {w.encode("utf-8") for w in vocab}
+        rest = [w for w in sorted(counts, key=lambda w: (-counts[w], w)) if w not in in_vocab][:HEBREW_VALID_WORDS]
         with open(os.path.splitext(out_path)[0] + ".valid", "wb") as f:
             for w in sorted(w for w in rest if counts[w] >= MIN_VALID):
                 f.write(w + b"\t" + str(cost(counts[w] / total)).encode() + b"\n")
