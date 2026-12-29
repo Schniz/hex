@@ -80,7 +80,8 @@ extension FullKeyboardEngine {
         var preOffset = 0
         if state.nearsEdge, catchUp(&state) { preOffset = state.settle(at: time) }
         let gain = TrackpadCursor.gain(speed: TrackpadCursor.speed(along: touch.trackpadPath))
-        let dx = point.x - last.point.x, dy = point.y - last.point.y
+        // Right to left, a finger moving left goes forward in the text.
+        let dx = (point.x - last.point.x) * (language.isRightToLeft ? -1 : 1), dy = point.y - last.point.y
         let vertical = touch.trackpadPath.count > 1 ? TrackpadCursor.isVertical(touch.trackpadPath) : abs(dy) > abs(dx)
         var offset = preOffset + state.move(by: CGVector(dx: dx * gain, dy: dy * gain), at: time, vertical: vertical)
         if state.nearsEdge, catchUp(&state) { offset += state.settle(at: time) }

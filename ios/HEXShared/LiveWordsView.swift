@@ -144,12 +144,23 @@ final class LiveWordsView: UIView {
         scheduleTrim()
     }
 
+    /// Whether the first letter is Hebrew or Arabic script, which sets the whole text's direction.
+    nonisolated static func isRightToLeft(_ text: String) -> Bool {
+        guard let first = text.unicodeScalars.first(where: { $0.properties.isAlphabetic }) else { return false }
+        return (0x0590...0x08FF).contains(first.value) || (0xFB1D...0xFEFF).contains(first.value)
+    }
+
     private func attributedWords() -> NSAttributedString {
         let shown = Array(text).dropFirst(dropped)
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = lineHeight
         paragraph.maximumLineHeight = lineHeight
         paragraph.lineBreakMode = .byWordWrapping
+        // `.natural` follows the interface's language, not the words'.
+        if Self.isRightToLeft(text) {
+            paragraph.baseWritingDirection = .rightToLeft
+            paragraph.alignment = .right
+        }
         let base: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: paragraph]
         guard !shown.isEmpty else {
             return NSAttributedString(string: placeholder, attributes: base.merging([.foregroundColor: palette.textMuted]) { $1 })

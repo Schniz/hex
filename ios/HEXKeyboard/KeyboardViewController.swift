@@ -806,7 +806,9 @@ final class KeyboardViewController: UIInputViewController {
             self?.observeDictationEdits(fromKeys: true)
             self?.typingLog?.context("space")
         }
-        viewModel.onMoveCursor = { [weak self] offset in
+        viewModel.onMoveCursor = { [weak self] slid in
+            // Right to left, a finger moving left goes forward in the text.
+            let offset = LanguageSettings().currentKeyboardLanguage?.isRightToLeft == true ? -slid : slid
             self?.typingLog?.edit("cursor", [
                 TypingLogField("offset", .int(offset)),
                 TypingLogField("src", .string("bar")),

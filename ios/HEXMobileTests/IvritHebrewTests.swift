@@ -153,4 +153,13 @@ final class IvritHebrewTests: XCTestCase {
         XCTAssertEqual(block, .runsInHex(language: "he-IL"))
         XCTAssertEqual(block?.opensHex, true)
     }
+
+    func testHebrewRunsRightToLeft() {
+        XCTAssertTrue(KeyboardLanguage.hebrew.isRightToLeft)
+        XCTAssertFalse(KeyboardLanguage.english.isRightToLeft)
+        XCTAssertTrue(LiveWordsView.isRightToLeft("שלום world"))
+        XCTAssertTrue(LiveWordsView.isRightToLeft("12, שלום"))
+        XCTAssertFalse(LiveWordsView.isRightToLeft("hello שלום"))
+        XCTAssertFalse(LiveWordsView.isRightToLeft(""))
+    }
 }

@@ -145,6 +145,8 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     /// Latin letters, so another Latin-script language can be autocorrected on its keys
     /// (bilingual autocorrect). Russian's and Ukrainian's are Cyrillic, Greek's Greek,
     /// Korean's Hangul, and Hebrew's Hebrew.
+    var isRightToLeft: Bool { self == .hebrew }
+
     var isLatin: Bool { self != .russian && self != .ukrainian && self != .greek && self != .korean && self != .hebrew }
 
     /// Apple's Czech and Slovak keyboards type on the same keys ("QWERTZ – Czech/Slovak" and
