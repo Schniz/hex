@@ -4,7 +4,7 @@ import Observation
 import os
 import SwiftUI
 
-/// Observable download state for Settings › Labs › Hebrew dictation (`ivrit.ai`, `HEXMobile` only).
+/// Observable download state for Settings › Labs › Hebrew keyboard (`ivrit.ai`, `HEXMobile` only).
 /// Downloads desktop Hex's GGUF from Hugging Face, at its pinned revision, into the App Group.
 @MainActor
 @Observable
@@ -131,33 +131,19 @@ final class IvritHebrewDownload {
         }
     }
 
-    /// User turned Labs › Hebrew dictation ON: enables dual-language English ↔ עברית keyboard
-    /// switching and starts downloading the `ivrit.ai` model on Wi-Fi.
+    /// User turned Labs › Hebrew keyboard ON: offers עברית under Settings › Keyboard ›
+    /// Languages and starts downloading the `ivrit.ai` model on Wi-Fi. It never edits the
+    /// user's keyboard languages or dictation settings itself, as Korean keyboard doesn't.
     func switchTurnedOn() {
         forgetLoadGuards()
         defaults?.removeObject(forKey: Self.removedByUserKey)
         suppressedForSession = false
-        enableDualLanguageKeyboard()
         if case .failed = state { state = .idle }
         if isInstalled {
             state = .ready
             return
         }
         startAutomaticallyIfNeeded()
-    }
-
-    /// Ensures the keyboard includes `.hebrew` alongside `.english` (or existing languages) and
-    /// switches dictation with the space bar so testing Hebrew dictation works out of the box.
-    private func enableDualLanguageKeyboard() {
-        let languageSettings = LanguageSettings(defaults: defaults)
-        var chosen = languageSettings.keyboardLanguages
-        if chosen.isEmpty {
-            chosen = [.english, .hebrew]
-        } else if !chosen.contains(.hebrew) {
-            chosen.append(.hebrew)
-        }
-        languageSettings.keyboardLanguages = chosen
-        languageSettings.dictationFollowsKeyboard = true
     }
 
     func switchTurnedOff() {
@@ -286,6 +272,7 @@ final class IvritHebrewDownload {
     private func forgetLoadGuards() {
         let store = defaults ?? .standard
         ParakeetLoadGuard(model: IvritHebrewTranscriber.loadGuardModel, defaults: store).forget()
+        ParakeetLoadGuard(model: IvritHebrewSettings.keyboardLoadGuardModel, defaults: store).forget()
     }
 
     // MARK: - Hugging Face download
@@ -380,7 +367,7 @@ final class IvritHebrewDownload {
     }
 }
 
-/// Inline status and action row under Settings › Labs › Hebrew dictation (`ivrit.ai`).
+/// Inline status and action row under Settings › Labs › Hebrew keyboard (`ivrit.ai`).
 struct IvritHebrewStatus: View {
     let download: IvritHebrewDownload
     var onChanged: () -> Void = {}

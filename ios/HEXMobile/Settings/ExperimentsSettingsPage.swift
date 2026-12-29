@@ -344,8 +344,8 @@ struct ExperimentsSettingsPage: View {
             SettingsDivider()
 
             SettingsToggleRow(
-                title: String(localized: "Hebrew dictation (ivrit.ai)"),
-                detail: String(localized: "Adds the עברית keyboard and transcribes Hebrew with ivrit-ai Whisper Large v3 Turbo (~886 MB on Wi-Fi)."),
+                title: String(localized: "Hebrew keyboard (עברית)"),
+                detail: String(localized: "Adds עברית, with ivrit.ai dictation (~886 MB on Wi-Fi)"),
                 isOn: toggleBinding(
                     { IvritHebrewSettings().isEnabled },
                     { enabled in
