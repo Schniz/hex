@@ -161,6 +161,7 @@ final class KeyboardViewController: UIInputViewController {
         mountSurface()
         fullKeyboard?.prepareForField()
         isShown = true
+        KeyboardIvritHebrew.shared.keyboardVisibilityChanged(true)
         Self.onScreen.appeared(keyboardID, in: currentDocument)
         updateBackdrop()
         beginTypingLogSession(trigger: "appear")
@@ -274,6 +275,7 @@ final class KeyboardViewController: UIInputViewController {
         TypingJournal.sharedIfEnabled()?.flush()
         AdaptiveTouch.current?.save()
         isShown = false
+        KeyboardIvritHebrew.shared.keyboardVisibilityChanged(false)
         Self.onScreen.disappeared(keyboardID)
         launchWork.forEach { $0.cancel() }
         launchWork = []
@@ -668,6 +670,7 @@ final class KeyboardViewController: UIInputViewController {
         barCoreHaptics = nil
         isShown = false
         isRetired = true
+        KeyboardIvritHebrew.shared.keyboardVisibilityChanged(false)
         launchWork.forEach { $0.cancel() }
         launchWork = []
         liveTyping.keyboardWillHide()
@@ -685,6 +688,7 @@ final class KeyboardViewController: UIInputViewController {
         mountSurface()
         fullKeyboard?.prepareForField()
         isShown = true
+        KeyboardIvritHebrew.shared.keyboardVisibilityChanged(true)
         syncFromBridge(animated: false)
         schedulePoll(force: true)
         if viewIfLoaded?.window != nil {

@@ -279,10 +279,10 @@ final class KeyboardParakeet {
         }
         isTranscribing = true
         let runs = KeyboardParakeetKillGuard.loads(multilingual: choice.multilingual)
-        runs.begin()
+        runs.beginTranscription()
         var ranOK = false
         defer {
-            runs.end(loaded: ranOK)
+            runs.endTranscription(worked: ranOK)
             isTranscribing = false
             if releasesAfterTranscription {
                 releasesAfterTranscription = false

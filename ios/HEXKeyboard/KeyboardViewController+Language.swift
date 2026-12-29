@@ -75,8 +75,14 @@ extension KeyboardViewController {
                 KeyboardParakeet.shared.releaseForOtherModel()
                 KeyboardCohereNano.shared.releaseIfUnused()
                 KeyboardIvritHebrew.shared.warmUp(memoryWarned: memoryWarned)
+            } else if KeyboardCohereNano.wantsTakeover() {
+                KeyboardIvritHebrew.shared.releaseIfUnused()
+                KeyboardParakeet.shared.releaseForOtherModel()
+                KeyboardCohereNano.shared.warmUp(memoryWarned: memoryWarned)
             } else {
                 KeyboardIvritHebrew.shared.releaseIfUnused()
+                KeyboardCohereNano.shared.releaseIfUnused()
+                KeyboardParakeet.shared.warmUp(memoryWarned: memoryWarned)
             }
         }
         listTranslationLanguagesIfNeeded()

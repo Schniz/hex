@@ -1,6 +1,7 @@
 import Foundation
+import TranscribeCpp
 
-/// Hebrew in the keyboard (Settings › Labs › Hebrew dictation): the keyboard records as for
+/// Hebrew in the keyboard (Settings › Labs › Hebrew keyboard): the keyboard records as for
 /// every language and transcribes with the GGUF Hex downloaded, on the GPU.
 @MainActor
 final class KeyboardIvritHebrew {
@@ -14,9 +15,9 @@ final class KeyboardIvritHebrew {
         let at: Date
     }
 
-    nonisolated static let loadGuardModel = "keyboardIvritHebrew"
+    nonisolated static let loadGuardModel = IvritHebrewSettings.keyboardLoadGuardModel
     static let engineName = "ivrit.ai Hebrew (keyboard)"
-    static let longestAudio: Double = 60.0
+    static let longestAudio: Double = KeyboardIvritHebrewBudget.longestAudio
     static let loadPatience: TimeInterval = 180
     static let reloadAfterWarning: TimeInterval = 300
     static let compilingLoad: TimeInterval = 5
@@ -28,8 +29,22 @@ final class KeyboardIvritHebrew {
     private var memoryWarnedAt: Date?
     private var isTranscribing = false
     private var releasesAfterTranscription = false
+    /// The keyboard is on screen: Metal work may run (iOS refuses it in a backgrounded app).
+    private var isKeyboardVisible = false
 
     var isLoading: Bool { loadTask != nil }
+
+    /// Called as the keyboard appears or hides, so a transcription that starts after it gates
+    /// CPU work instead of Metal, as Hex's own transcriber does when backgrounded.
+    func keyboardVisibilityChanged(_ visible: Bool) {
+        isKeyboardVisible = visible
+    }
+
+    /// The backend for each load and dictation: Metal while the keyboard is up, CPU/Accelerate
+    /// once it is hidden (the runtime swaps the session when this changes).
+    private static func backend() -> @MainActor @Sendable () -> Backend {
+        { KeyboardIvritHebrew.shared.isKeyboardVisible ? .metal : .cpuAccel }
+    }
 
     nonisolated static func loadGuard(
         defaults: UserDefaults = KeyboardBridge.sharedDefaults ?? .standard
@@ -66,6 +81,12 @@ final class KeyboardIvritHebrew {
             Self.stage("not loaded after a memory warning")
             return
         }
+        let memory = KeyboardParakeet.memory()
+        guard KeyboardIvritHebrewBudget.allowsLoad(footprint: memory.footprint, available: memory.available) else {
+            Self.stage("not loaded, short of memory")
+            KeyboardProbeLog.shared.write("ivrit-hebrew: not loaded, short of memory \(memory)")
+            return
+        }
         if loaded != nil {
             release(reason: "file changed")
         }
@@ -80,7 +101,7 @@ final class KeyboardIvritHebrew {
             defer { loads.end(loaded: finishedOK) }
 
             do {
-                let runtime = try await IvritHebrewRuntime.load(from: modelFolder)
+                let runtime = try await IvritHebrewRuntime.load(from: modelFolder, backend: Self.backend())
                 guard let self, !Task.isCancelled,
                       self.memoryWarnedAt.map({ $0 < started }) ?? true else {
                     return
@@ -135,12 +156,18 @@ final class KeyboardIvritHebrew {
         guard audioSeconds <= Self.longestAudio else {
             return fallback("longer than \(Int(Self.longestAudio)) s")
         }
+        guard KeyboardIvritHebrewBudget.allowsTranscription(
+            footprint: before.footprint, available: before.available, audioSeconds: audioSeconds
+        ) else {
+            return fallback("short of memory for \(String(format: "%.0f", audioSeconds)) s of audio")
+        }
         isTranscribing = true
         let guardRun = Self.loadGuard()
-        guardRun.begin()
+        guardRun.beginTranscription()
+        var ran = false
         Self.stage("transcribing")
         defer {
-            guardRun.end(loaded: true)
+            guardRun.endTranscription(worked: ran)
             isTranscribing = false
             if releasesAfterTranscription {
                 releasesAfterTranscription = false
@@ -152,6 +179,7 @@ final class KeyboardIvritHebrew {
         let started = Date()
         do {
             let text = try await loaded.runtime.transcribe(audioURL: url)
+            ran = true
             let seconds = Date().timeIntervalSince(started)
             let peak = sampler.stop()
             Self.stage("transcribed, peak \(Int(KeyboardParakeet.mb(peak))) MB")

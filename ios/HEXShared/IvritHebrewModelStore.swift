@@ -3,7 +3,7 @@ import Foundation
 import os
 #endif
 
-/// Settings › Labs › Hebrew dictation (`ivrit.ai`) model store: the GGUF desktop Hex downloads
+/// Settings › Labs › Hebrew keyboard (`ivrit.ai`) model store: the GGUF desktop Hex downloads
 /// (`IVRIT_WHISPER_ARTIFACT` in `src/transcription/artifacts.rs`); keep the two in step.
 nonisolated enum IvritHebrewModelStore {
     static let repoID = "adolan/ivrit-whisper-large-v3-turbo-gguf"
@@ -61,7 +61,56 @@ nonisolated enum IvritHebrewModelStore {
     }
 }
 
-/// Settings › Labs › Hebrew dictation (`ivrit.ai`) preferences in the shared App Group so both
+/// How much memory the `ivrit.ai` model needs in the keyboard, measured in Hex's keyboard on
+/// a real iPhone: the keyboard's limit is about 177 MB, the model's footprint after load is
+/// 88–103 MB (74–89 MB free), and a transcription is estimated to need about 50 MB more
+/// (measured on a Mac). Its weights are memory-mapped, so the load adds a smaller rise on top
+/// of the keyboard's own footprint.
+/// - `requiredLimit` is the worst loaded footprint plus the transcription's rise and a 16 MB
+///   margin: 103 + 50 + 16 = 169 MB, which fits the 177 MB limit.
+/// - `transcribeHeadroom` is the transcription's rise plus the margin: 66 MB, which fits the
+///   74–89 MB measured free after a load.
+/// - `loadHeadroom` is the load's rise (42 MB, as Parakeet's measured load window), the
+///   transcription's rise and the margin: 108 MB free before loading. At 177 MB that is the
+///   116–131 MB free the measurements imply before a load, minus headroom.
+/// Short of this goes to Hex, as Parakeet's `KeyboardParakeetBudget` does. `available` 0 is a
+/// process iOS sets no limit for (the simulator): it may.
+nonisolated enum KeyboardIvritHebrewBudget {
+    static let megabyte = 1_048_576
+    static let loadedFootprint = 103 * megabyte
+    static let loadRise = 42 * megabyte
+    static let transcriptionRise = 50 * megabyte
+    static let margin = 16 * megabyte
+    /// What a second of 16 kHz audio costs while transcribing (16 kHz Float32 is 64 KB/s,
+    /// counted at 128 KB/s for working headroom, as Parakeet's budget).
+    static let audioCostPerSecond = megabyte / 8
+    /// The longest recording the keyboard transcribes: 60 s.
+    static let longestAudio: TimeInterval = 60
+
+    static var requiredLimit: Int { loadedFootprint + transcriptionRise + margin }
+    static var loadHeadroom: Int { loadRise + transcriptionRise + margin }
+    static var transcribeHeadroom: Int { transcriptionRise + margin }
+
+    static func transcribeHeadroom(audioSeconds: Double) -> Int {
+        transcribeHeadroom + Int(max(0, audioSeconds) * Double(audioCostPerSecond))
+    }
+
+    /// Whether a keyboard with `footprint` and `available` (bytes) may load the model.
+    static func allowsLoad(footprint: Int, available: Int) -> Bool {
+        guard available > 0 else { return true }
+        return footprint + available >= requiredLimit && available >= loadHeadroom
+    }
+
+    /// Whether the model may transcribe `audioSeconds` of audio now: no longer than
+    /// `longestAudio`, and (where iOS sets a limit) the room it needs left.
+    static func allowsTranscription(footprint: Int, available: Int, audioSeconds: Double) -> Bool {
+        guard audioSeconds <= longestAudio else { return false }
+        guard available > 0 else { return true }
+        return footprint + available >= requiredLimit && available >= transcribeHeadroom(audioSeconds: audioSeconds)
+    }
+}
+
+/// Settings › Labs › Hebrew keyboard (`ivrit.ai`) preferences in the shared App Group so both
 /// `HEXMobile` and `HEXKeyboard` read them. **OFF by default.**
 nonisolated struct IvritHebrewSettings {
     static let enabledKey = "experiments.hebrewIvrit"
@@ -72,6 +121,10 @@ nonisolated struct IvritHebrewSettings {
     init(defaults: UserDefaults? = KeyboardBridge.sharedDefaults) {
         self.defaults = defaults
     }
+
+    /// The keyboard extension's guard key (`KeyboardIvritHebrew.loadGuardModel`): Hex's Try
+    /// again forgets it too.
+    static let keyboardLoadGuardModel = "keyboardIvritHebrew"
 
     /// Opt-in Labs switch — always `false` until turned on by the user.
     var isEnabled: Bool {
