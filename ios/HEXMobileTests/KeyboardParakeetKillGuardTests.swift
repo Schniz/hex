@@ -80,4 +80,38 @@ final class KeyboardParakeetKillGuardTests: XCTestCase {
         XCTAssertEqual(KeyboardParakeetKillGuard.model(multilingual: true), "keyboardParakeetUltra")
         XCTAssertNotEqual(KeyboardParakeetKillGuard.model(multilingual: false), "parakeet", "the app's guard stays separate")
     }
+
+    /// A crash during transcription counted again after the next successful load, so a model
+    /// that crashed every transcription loaded and crashed forever.
+    func testRepeatedTranscriptionCrashesKeepTheModelAsideAfterASuccessfulLoad() {
+        KeyboardParakeetKillGuard.noteLaunch(defaults: defaults, build: "200")
+        loads().beginTranscription()
+        KeyboardParakeetKillGuard.noteLaunch(defaults: defaults, build: "200")
+        XCTAssertFalse(setAside(), "one ended transcription is no evidence")
+
+        loads().begin()
+        loads().end(loaded: true)
+        XCTAssertFalse(setAside())
+        loads().begin()
+        loads().end(loaded: true)
+
+        loads().beginTranscription()
+        KeyboardParakeetKillGuard.noteLaunch(defaults: defaults, build: "200")
+        XCTAssertTrue(setAside(), "the second transcription crash blocks it even after loads that worked")
+
+        KeyboardParakeetKillGuard.forget(defaults: defaults)
+        XCTAssertFalse(setAside())
+    }
+
+    func testATranscriptionThatWorkedClearsItsOwnStrike() {
+        KeyboardParakeetKillGuard.noteLaunch(defaults: defaults, build: "200")
+        loads().beginTranscription()
+        KeyboardParakeetKillGuard.noteLaunch(defaults: defaults, build: "200")
+        loads().beginTranscription()
+        loads().endTranscription(worked: true)
+        loads().beginTranscription()
+        KeyboardParakeetKillGuard.noteLaunch(defaults: defaults, build: "200")
+        XCTAssertFalse(setAside(), "a working transcription clears the one before it")
+    }
+
 }

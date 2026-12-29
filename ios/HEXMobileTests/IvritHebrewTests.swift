@@ -194,3 +194,119 @@ extension FullKeyboardEngineTests {
         XCTAssertEqual(field.text, words.joined(separator: " ") + " ")
     }
 }
+
+extension IvritHebrewTests {
+    func testKeyboardMemoryBudgetFollowsTheMeasuredIPhone() {
+        let mb = KeyboardIvritHebrewBudget.megabyte
+        // A real iPhone: 177 MB limit, 88–103 MB after load (74–89 MB free), ~50 MB more to
+        // transcribe. 60 s of audio at 74 MB free passes: 66 MB headroom + 7.5 MB of audio.
+        XCTAssertTrue(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 103 * mb, available: 74 * mb, audioSeconds: 60))
+        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 103 * mb, available: 73 * mb, audioSeconds: 60))
+        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 103 * mb, available: 74 * mb, audioSeconds: 61))
+        // Load: 108 MB free and a 169 MB limit (169 <= 177).
+        XCTAssertTrue(KeyboardIvritHebrewBudget.allowsLoad(footprint: 69 * mb, available: 108 * mb))
+        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsLoad(footprint: 69 * mb, available: 107 * mb))
+        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsLoad(footprint: 70 * mb, available: 98 * mb))
+        XCTAssertTrue(KeyboardIvritHebrewBudget.allowsLoad(footprint: 0, available: 0), "the simulator sets no limit")
+    }
+
+    @MainActor
+    func testTurningOnTheHebrewKeyboardOnlyOffersItAndStartsTheDownload() {
+        let network = SpeechModelDownloadNetwork(defaults: defaults, isUnmetered: true, watchesConnection: false)
+        let holdOpen: IvritHebrewDownload.InstallRunner = { _, _ in
+            try await Task.sleep(for: .seconds(30))
+        }
+        let download = IvritHebrewDownload(
+            defaults: defaults,
+            network: network,
+            isInstalled: { false },
+            freeBytes: { 4_000_000_000 },
+            mayAutoDownloadInProcess: { true },
+            install: holdOpen,
+            remove: { 0 },
+            removePartial: {}
+        )
+        defer { download.cancel() }
+        let language = LanguageSettings(defaults: defaults)
+        language.keyboardLanguages = [.french]
+        language.dictationFollowsKeyboard = false
+        IvritHebrewSettings(defaults: defaults).isEnabled = true
+        download.switchTurnedOn()
+        XCTAssertEqual(language.keyboardLanguages, [.french], "turning it on never edits the keyboard's languages")
+        XCTAssertFalse(language.dictationFollowsKeyboard, "nor Dictation follows the keyboard")
+        XCTAssertEqual(download.state, .downloading(received: 0, total: IvritHebrewModelStore.expectedBytes))
+    }
+
+    @MainActor
+    func testTryAgainClearsTheKeyboardsHebrewBlockToo() {
+        let keyboard = ParakeetLoadGuard(model: IvritHebrewSettings.keyboardLoadGuardModel, defaults: defaults)
+        let app = ParakeetLoadGuard(model: IvritHebrewTranscriber.loadGuardModel, defaults: defaults)
+        keyboard.setAside()
+        app.setAside()
+        XCTAssertTrue(keyboard.lastLoadWasInterrupted)
+        let network = SpeechModelDownloadNetwork(defaults: defaults, isUnmetered: true, watchesConnection: false)
+        let holdOpen: IvritHebrewDownload.InstallRunner = { _, _ in
+            try await Task.sleep(for: .seconds(30))
+        }
+        let download = IvritHebrewDownload(
+            defaults: defaults,
+            network: network,
+            isInstalled: { false },
+            freeBytes: { 4_000_000_000 },
+            mayAutoDownloadInProcess: { true },
+            install: holdOpen,
+            remove: { 0 },
+            removePartial: {}
+        )
+        defer { download.cancel() }
+        download.retry()
+        XCTAssertFalse(keyboard.lastLoadWasInterrupted, "Try again forgets keyboardIvritHebrew")
+        XCTAssertFalse(app.lastLoadWasInterrupted)
+    }
+
+    @MainActor
+    func testHebrewSlursSwearsAndPrefixedFormsAreNeverSuggested() throws {
+        let words = OffensiveWords.bundled("he")
+        XCTAssertEqual(words.kind(of: "כושי"), .slur)
+        XCTAssertEqual(words.kind(of: "מפגר"), .slur)
+        XCTAssertEqual(words.kind(of: "זונה"), .swear)
+        XCTAssertEqual(words.kind(of: "מניאק"), .swear)
+        XCTAssertEqual(words.kind(of: "שרמוטה"), .swear)
+        for word in ["הכושי", "הזונה", "בזונה", "לזונה", "בכושי", "שזונה", "השרמוטה"] {
+            XCTAssertNotNil(words.kind(of: word), word)
+            XCTAssertTrue(words.blocks(word, allowSwearing: false), word)
+        }
+        for word in ["הזונה", "בזונה", "לזונה", "שזונה", "השרמוטה"] {
+            XCTAssertEqual(words.kind(of: word), .swear, word)
+        }
+        for word in ["הכושי", "בכושי"] {
+            XCTAssertEqual(words.kind(of: word), .slur, word)
+        }
+        XCTAssertTrue(words.blocks("הכושי", allowSwearing: true), "a slur is never suggested")
+        XCTAssertFalse(words.blocks("הזונה", allowSwearing: true), "a swear word with Suggest swear words on")
+        XCTAssertNil(words.kind(of: "מזין"), "מ + זין is the ordinary word feed")
+        XCTAssertNil(words.kind(of: "מזונות"), "מ + זונות is groceries")
+        let model = try XCTUnwrap(TypingDecoderModel.bundled("he"))
+        for word in ["זונה", "כושי", "מניאק"] {
+            XCTAssertNotNil(model.index(of: word), word)
+        }
+        let list = try XCTUnwrap(HexWordList.bundled("he"))
+        XCTAssertTrue(list.contains("שרמוטה"))
+    }
+
+    @MainActor
+    func testHebrewWordsWithGereshGershayimAndApostropheAreNotAutocorrected() {
+        XCTAssertEqual(AutocorrectEngine.currentToken(in: "צה״ל"), "צה״ל")
+        XCTAssertEqual(AutocorrectEngine.currentToken(in: "ג'ינס"), "ג'ינס")
+        XCTAssertEqual(AutocorrectEngine.currentToken(in: "ג’ינס"), "ג’ינס")
+        let autocorrect = AutocorrectEngine(learnedWords: LearnedWordsStore(defaults: defaults))
+        autocorrect.setLanguage(.hebrew, available: ["he_IL"])
+        for word in ["צה״ל", "ג'ינס", "ג’ינס"] {
+            XCTAssertNil(autocorrect.replacementOnSpace(
+                beforeInput: word, field: .text, autocorrectionType: .default
+            ), word)
+            let slots = autocorrect.suggestions(beforeInput: word, field: .text, autocorrectionType: .default)
+            XCTAssertFalse(slots.contains { $0.willAutoReplace }, word)
+        }
+    }
+}
