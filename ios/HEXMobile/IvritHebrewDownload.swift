@@ -1,7 +1,5 @@
-import CryptoKit
 import Foundation
 import Observation
-import os
 import SwiftUI
 
 /// Observable download state for Settings › Labs › Hebrew keyboard (`ivrit.ai`, `HEXMobile` only).
@@ -15,8 +13,8 @@ final class IvritHebrewDownload {
     ) async throws -> Void
 
     static let shared = IvritHebrewDownload()
-    static let removedByUserKey = "experiments.hebrewIvrit.removed"
-    static let mobileDataKey = "experiments.hebrewIvrit.mobileData"
+    static let removedByUserKey = "experiments.hebrewKeyboard.removed"
+    static let mobileDataKey = "experiments.hebrewKeyboard.mobileData"
 
     enum State: Equatable {
         case idle
@@ -54,8 +52,15 @@ final class IvritHebrewDownload {
                 && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
         },
         install: @escaping InstallRunner = { onProgress, onPreparing in
-            try await IvritHebrewDownload.downloadFromHuggingFace(
-                progress: onProgress,
+            try await IvritHebrewDownload.install(
+                fetch: { partial in
+                    try await ResumableDownload.fetch(
+                        IvritHebrewModelStore.downloadURL,
+                        to: partial,
+                        bytes: IvritHebrewModelStore.expectedBytes,
+                        progress: onProgress
+                    )
+                },
                 preparing: onPreparing
             )
         },
@@ -174,6 +179,7 @@ final class IvritHebrewDownload {
 
     func cancel() {
         suppressedForSession = true
+        allowsMobileData = false
         stopTask()
         state = isInstalled ? .ready : .idle
     }
@@ -200,49 +206,58 @@ final class IvritHebrewDownload {
     }
 
     private func beginDownload(automatic: Bool) {
-        if let free = freeBytesCheck(), free < IvritHebrewModelStore.expectedBytes * 2 {
-            state = .failed(String(localized: "Free up about 2 GB on this iPhone to download the Hebrew speech model."))
+        if let free = freeBytesCheck(), free < Self.freeSpaceNeeded {
+            let needed = KeyboardParakeetDownload.format(Self.freeSpaceNeeded)
+            state = .failed(String(localized: "Free up \(needed) to download the Hebrew speech model."))
             return
         }
         stopTask()
         startedAutomatically = automatic
         runGeneration &+= 1
         let gen = runGeneration
+        let install = installRunner
         state = .downloading(received: 0, total: IvritHebrewModelStore.expectedBytes)
-
-        task = Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await self.installRunner(
-                    { [weak self] received, total in
-                        Task { @MainActor [weak self] in
-                            guard let self, self.runGeneration == gen else { return }
-                            self.state = .downloading(received: received, total: total)
-                        }
-                    },
-                    { [weak self] in
-                        Task { @MainActor [weak self] in
-                            guard let self, self.runGeneration == gen else { return }
-                            self.state = .preparing
-                        }
-                    }
-                )
-                guard !Task.isCancelled, self.runGeneration == gen else { return }
-                self.task = nil
-                self.allowsMobileData = false
-                self.state = .ready
-                self.revision += 1
-                self.onInstalled?()
-            } catch is CancellationError {
-                guard self.runGeneration == gen else { return }
-                self.task = nil
-                self.state = self.isInstalled ? .ready : .idle
-            } catch {
-                guard !Task.isCancelled, self.runGeneration == gen else { return }
-                self.task = nil
-                self.state = .failed(UserFacingError.message(for: error, context: .model))
-                self.revision += 1
+        let onProgress: @Sendable (Int64, Int64) -> Void = { [weak self] received, total in
+            Task { @MainActor [weak self] in
+                guard let self, self.task != nil, self.runGeneration == gen else { return }
+                self.state = .downloading(received: received, total: total)
             }
+        }
+        let onPreparing: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.task != nil, self.runGeneration == gen else { return }
+                self.state = .preparing
+            }
+        }
+
+        task = Task.detached(priority: .utility) { [weak self] in
+            do {
+                try await install(onProgress, onPreparing)
+                guard !Task.isCancelled else { return }
+                await self?.finish(.ready, generation: gen)
+            } catch {
+                guard !Task.isCancelled, !(error is CancellationError) else { return }
+                print("Hebrew speech model: install stopped: \(error)")
+                var isNetworkError = error is URLError
+                if case ResumableDownload.Failure.badStatus = error {
+                    isNetworkError = true
+                }
+                let message = isNetworkError
+                    ? String(localized: "The Hebrew speech model didn't download. Check your connection and try again.")
+                    : String(localized: "The Hebrew speech model couldn't be prepared. Try again.")
+                await self?.finish(.failed(message), generation: gen)
+            }
+        }
+    }
+
+    private func finish(_ next: State, generation: Int) {
+        guard generation == runGeneration else { return }
+        task = nil
+        state = next
+        revision += 1
+        if next == .ready {
+            allowsMobileData = false
+            onInstalled?()
         }
     }
 
@@ -254,6 +269,7 @@ final class IvritHebrewDownload {
     }
 
     private func watch() {
+        network.watch()
         guard !watching else { return }
         watching = true
         network.observe { [weak self] unmetered in
@@ -277,12 +293,15 @@ final class IvritHebrewDownload {
 
     // MARK: - Hugging Face download
 
-    nonisolated private static var stagingDirectory: URL {
-        IvritHebrewModelStore.modelsRoot.appendingPathComponent("\(IvritHebrewModelStore.folderName).partial", isDirectory: true)
+    /// The download's size and a margin: it moves into place, never copied.
+    nonisolated static let freeSpaceNeeded: Int64 = 1_000_000_000
+
+    nonisolated static func partialURL(in root: URL = IvritHebrewModelStore.modelsRoot) -> URL {
+        root.appendingPathComponent("\(IvritHebrewModelStore.filename).partial", isDirectory: false)
     }
 
     nonisolated static func removePartial() {
-        try? FileManager.default.removeItem(at: stagingDirectory)
+        try? FileManager.default.removeItem(at: partialURL())
     }
 
     nonisolated static func removeFiles() -> Int64 {
@@ -292,78 +311,34 @@ final class IvritHebrewDownload {
         return bytes
     }
 
-    nonisolated private static func downloadFromHuggingFace(
-        progress: @escaping @Sendable (Int64, Int64) -> Void,
-        preparing: @escaping @Sendable () -> Void
+    /// Downloads into a resumable `.partial`, and moves it into place once its size and
+    /// SHA-256 match.
+    nonisolated static func install(
+        root: URL = IvritHebrewModelStore.modelsRoot,
+        bytes: Int64 = IvritHebrewModelStore.expectedBytes,
+        sha256: String = IvritHebrewModelStore.sha256,
+        fetch: (URL) async throws -> Void,
+        preparing: () -> Void = {}
     ) async throws {
         let fm = FileManager.default
-        try IvritHebrewModelStore.prepareRoot()
-        let staging = stagingDirectory
-        try? fm.removeItem(at: staging)
-        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: staging) }
-
-        let file = staging.appendingPathComponent(IvritHebrewModelStore.filename)
-        let total = IvritHebrewModelStore.expectedBytes
-        progress(0, total)
-        try await fetch(IvritHebrewModelStore.downloadURL, to: file) { progress($0, total) }
-
+        try CohereNanoModelStore.prepareRoot(root)
+        let partial = partialURL(in: root)
+        if let size = CleanupV3ModelStore.fileSize(of: partial), size > bytes {
+            try? fm.removeItem(at: partial)
+        }
+        try await fetch(partial)
         try Task.checkCancellation()
         preparing()
-        guard try sha256(of: file) == IvritHebrewModelStore.sha256 else {
+        guard CleanupV3ModelStore.fileSize(of: partial) == bytes,
+              try CleanupV3ModelStore.sha256(of: partial) == sha256 else {
+            try? fm.removeItem(at: partial)
             throw URLError(.cannotDecodeContentData)
         }
-        let target = IvritHebrewModelStore.directory
+        try Task.checkCancellation()
+        let target = root.appendingPathComponent(IvritHebrewModelStore.folderName, isDirectory: true)
         try? fm.removeItem(at: target)
-        try fm.moveItem(at: staging, to: target)
-    }
-
-    nonisolated private static func fetch(
-        _ url: URL,
-        to destination: URL,
-        received: @escaping @Sendable (Int64) -> Void
-    ) async throws {
-        let task = OSAllocatedUnfairLock<URLSessionDownloadTask?>(initialState: nil)
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-                let download = URLSession.shared.downloadTask(with: url) { temporary, response, error in
-                    do {
-                        if let error { throw error }
-                        guard let temporary,
-                              (response as? HTTPURLResponse)?.statusCode == 200 else {
-                            throw URLError(.badServerResponse)
-                        }
-                        // The temporary file is gone once this returns.
-                        try FileManager.default.moveItem(at: temporary, to: destination)
-                        done.resume()
-                    } catch {
-                        done.resume(throwing: error)
-                    }
-                }
-                task.withLock { $0 = download }
-                download.resume()
-                Task {
-                    while download.state == .running {
-                        received(download.countOfBytesReceived)
-                        try? await Task.sleep(for: .milliseconds(250))
-                    }
-                }
-                if Task.isCancelled { download.cancel() }
-            }
-        } onCancel: {
-            task.withLock { $0?.cancel() }
-        }
-    }
-
-    nonisolated private static func sha256(of file: URL) throws -> String {
-        let handle = try FileHandle(forReadingFrom: file)
-        defer { try? handle.close() }
-        var hash = SHA256()
-        while let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty {
-            try Task.checkCancellation()
-            hash.update(data: chunk)
-        }
-        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        try fm.moveItem(at: partial, to: target.appendingPathComponent(IvritHebrewModelStore.filename))
     }
 }
 
@@ -376,7 +351,7 @@ struct IvritHebrewStatus: View {
         let installed = download.isInstalled
         let bytes = installed ? download.installedBytes : 0
         VStack(alignment: .leading, spacing: 8) {
-            Text(Self.line(state: download.state, installed: installed))
+            Text(Self.line(state: download.state, installed: installed, dictatesHebrew: Self.dictatesHebrew))
             .font(.footnote)
             .foregroundStyle(HexTheme.textMuted)
             .fixedSize(horizontal: false, vertical: true)
@@ -400,6 +375,13 @@ struct IvritHebrewStatus: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
+    }
+
+    /// Dictation is Hebrew now, or will be once the keyboard is switched to עברית.
+    static var dictatesHebrew: Bool {
+        let languages = LanguageSettings()
+        return IvritHebrewSettings.isHebrewActive(settings: languages)
+            || (languages.dictationFollowsKeyboard && languages.keyboardLanguages.contains(.hebrew))
     }
 
     @ViewBuilder
@@ -458,6 +440,7 @@ struct IvritHebrewStatus: View {
     static func line(
         state: IvritHebrewDownload.State,
         installed: Bool,
+        dictatesHebrew: Bool = true,
         downloadBytes: Int64 = IvritHebrewModelStore.expectedBytes
     ) -> String {
         switch state {
@@ -470,7 +453,9 @@ struct IvritHebrewStatus: View {
         case .failed(let message):
             return message
         case .ready where installed, .idle where installed:
-            return String(localized: "Ready in app")
+            return dictatesHebrew
+                ? String(localized: "Ready in app")
+                : String(localized: "Ready. Add עברית in Keyboard › Languages and turn on Switch dictation too.")
         case .ready, .idle:
             return String(localized: "Not downloaded · \(KeyboardParakeetDownload.wholeMegabytes(downloadBytes))")
         }

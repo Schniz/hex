@@ -8137,30 +8137,18 @@
         }
       }
     },
-    "Free up about 2 GB on this iPhone to download the Hebrew speech model." : {
+    "Free up %@ to download the Hebrew speech model." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free up about 2 GB on this iPhone to download the Hebrew speech model."
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在这台 iPhone 上腾出约 2 GB 空间，以下载希伯来语语音模型。"
+            "value" : "请腾出 %@ 空间，以下载希伯来语语音模型。"
           }
         }
       }
     },
     "Use mobile data to download the Hebrew speech model" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use mobile data to download the Hebrew speech model"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8171,12 +8159,6 @@
     },
     "Cancel Hebrew speech model download" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel Hebrew speech model download"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8187,12 +8169,6 @@
     },
     "Try getting the Hebrew speech model ready again" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try getting the Hebrew speech model ready again"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8203,12 +8179,6 @@
     },
     "Download Hebrew speech model" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Download Hebrew speech model"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8219,12 +8189,6 @@
     },
     "Remove Hebrew speech model" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove Hebrew speech model"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8235,12 +8199,6 @@
     },
     "The Hebrew speech model isn't ready." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Hebrew speech model isn't ready."
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8251,12 +8209,6 @@
     },
     "Not enough memory for the Hebrew speech model." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not enough memory for the Hebrew speech model."
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8267,12 +8219,6 @@
     },
     "The Hebrew speech model isn't downloaded yet." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Hebrew speech model isn't downloaded yet."
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8283,12 +8229,6 @@
     },
     "Hex closed while getting the Hebrew speech model ready, likely short of memory." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hex closed while getting the Hebrew speech model ready, likely short of memory."
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8299,12 +8239,6 @@
     },
     "Not enough memory for the Hebrew speech model. Hex is using its usual model." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not enough memory for the Hebrew speech model. Hex is using its usual model."
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8315,12 +8249,6 @@
     },
     "Open Hex once to dictate %@" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Hex once to dictate %@"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8331,12 +8259,6 @@
     },
     "Hebrew keyboard (עברית)" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hebrew keyboard (עברית)"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8345,18 +8267,12 @@
         }
       }
     },
-    "Adds עברית, with ivrit.ai dictation (~886 MB on Wi-Fi)" : {
+    "Adds עברית, with Hebrew dictation (~886 MB on Wi-Fi)" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adds עברית, with ivrit.ai dictation (~886 MB on Wi-Fi)"
-          }
-        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "添加 עברית，并支持 ivrit.ai 听写（通过 Wi-Fi 下载，约 886 MB）"
+            "value" : "添加 עברית，并支持希伯来语听写（约 886 MB，通过无线局域网下载）"
           }
         }
       }
@@ -9537,6 +9453,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台 iPhone 上有 %@"
+          }
+        }
+      }
+    },
+    "The Hebrew speech model didn't download. Check your connection and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "希伯来语语音模型未下载成功。请检查网络连接后重试。"
+          }
+        }
+      }
+    },
+    "The Hebrew speech model couldn't be prepared. Try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法准备希伯来语语音模型。请重试。"
+          }
+        }
+      }
+    },
+    "Ready. Add עברית in Keyboard › Languages and turn on Switch dictation too." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已就绪。请在“键盘”›“语言”中添加 עברית，并开启“同时切换听写语言”。"
           }
         }
       }

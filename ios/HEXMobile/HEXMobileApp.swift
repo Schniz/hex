@@ -174,6 +174,8 @@ struct HEXMobileApp: App {
                 TypingLMDownload.shared.startAutomaticallyIfNeeded()
                 // Settings › Labs › 14-language speech model: downloads on Wi-Fi when opted in.
                 CohereNanoDownload.shared.startAutomaticallyIfNeeded()
+                // Settings › Labs › Hebrew keyboard: resumes its download on Wi-Fi.
+                IvritHebrewDownload.shared.startAutomaticallyIfNeeded()
             }
         }
         #endif

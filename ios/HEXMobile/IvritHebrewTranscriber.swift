@@ -53,7 +53,7 @@ actor IvritHebrewTranscriber: LocalTranscribing {
     nonisolated static func chosenLanguage(
         languageSettings: LanguageSettings = LanguageSettings(),
         defaults: UserDefaults? = nil,
-        availableMemory: UInt64 = IvritHebrewModelStore.currentAvailableMemory(),
+        availableMemory: UInt64 = CohereNanoModelStore.currentAvailableMemory(),
         setAside: Bool = ParakeetLoadGuard(model: loadGuardModel).lastLoadWasInterrupted
     ) -> String? {
         guard IvritHebrewSettings.isHebrewActive(settings: languageSettings, defaults: defaults),
@@ -90,7 +90,7 @@ actor IvritHebrewTranscriber: LocalTranscribing {
         defer { ticker.cancel() }
 
         let loads = ParakeetLoadGuard(model: Self.loadGuardModel)
-        guard Self.hasRoomToLoad(available: IvritHebrewModelStore.currentAvailableMemory()) else {
+        guard Self.hasRoomToLoad(available: CohereNanoModelStore.currentAvailableMemory()) else {
             loads.setAside()
             throw TranscriberError.notEnoughMemory
         }

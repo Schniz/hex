@@ -1,7 +1,4 @@
 import Foundation
-#if !os(macOS)
-import os
-#endif
 
 /// Settings › Labs › Hebrew keyboard (`ivrit.ai`) model store: the GGUF desktop Hex downloads
 /// (`IVRIT_WHISPER_ARTIFACT` in `src/transcription/artifacts.rs`); keep the two in step.
@@ -23,15 +20,6 @@ nonisolated enum IvritHebrewModelStore {
         modelsRoot.appendingPathComponent(folderName, isDirectory: true)
     }
 
-    /// Creates `root`, excluded from iCloud/iTunes backups.
-    static func prepareRoot(_ root: URL = modelsRoot) throws {
-        var folder = root
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? folder.setResourceValues(values)
-    }
-
     /// The model file, once all of it is there. The download checks its SHA-256 before
     /// moving it into place, so the size is enough here.
     static func installed(in directory: URL = directory) -> URL? {
@@ -48,30 +36,22 @@ nonisolated enum IvritHebrewModelStore {
 
     /// Memory required to load in `HEXMobile` (1.2 GiB). `available == 0` (simulator/unbounded) passes.
     static let appLoadMemory: UInt64 = 1_200 << 20
-    static func currentAvailableMemory() -> UInt64 {
-        #if os(macOS)
-        return 0
-        #else
-        return UInt64(max(0, os_proc_available_memory()))
-        #endif
-    }
-
-    static func hasRoomToLoadInApp(available: UInt64 = currentAvailableMemory()) -> Bool {
+    static func hasRoomToLoadInApp(available: UInt64 = CohereNanoModelStore.currentAvailableMemory()) -> Bool {
         available == 0 || available >= appLoadMemory
     }
 }
 
 /// How much memory the `ivrit.ai` model needs in the keyboard, measured in Hex's keyboard on
 /// a real iPhone: the keyboard's limit is about 177 MB, the model's footprint after load is
-/// 88–103 MB (74–89 MB free), and a transcription is estimated to need about 50 MB more
-/// (measured on a Mac). Its weights are memory-mapped, so the load adds a smaller rise on top
-/// of the keyboard's own footprint.
+/// 88–103 MB (74–89 MB free), and transcribing a short sentence on an iPhone 17 rose 55 MB
+/// more (95 to 150 MB, 26 MB left). Its weights are memory-mapped, so the load adds a smaller
+/// rise on top of the keyboard's own footprint.
 /// - `requiredLimit` is the worst loaded footprint plus the transcription's rise and a 16 MB
-///   margin: 103 + 50 + 16 = 169 MB, which fits the 177 MB limit.
-/// - `transcribeHeadroom` is the transcription's rise plus the margin: 66 MB, which fits the
-///   74–89 MB measured free after a load.
+///   margin: 103 + 55 + 16 = 174 MB, which fits the 177 MB limit.
+/// - `transcribeHeadroom` is the transcription's rise plus the margin: 71 MB, which fits the
+///   74–89 MB measured free after a load. Each second of audio adds `audioCostPerSecond`.
 /// - `loadHeadroom` is the load's rise (42 MB, as Parakeet's measured load window), the
-///   transcription's rise and the margin: 108 MB free before loading. At 177 MB that is the
+///   transcription's rise and the margin: 113 MB free before loading. At 177 MB that is the
 ///   116–131 MB free the measurements imply before a load, minus headroom.
 /// Short of this goes to Hex, as Parakeet's `KeyboardParakeetBudget` does. `available` 0 is a
 /// process iOS sets no limit for (the simulator): it may.
@@ -79,7 +59,7 @@ nonisolated enum KeyboardIvritHebrewBudget {
     static let megabyte = 1_048_576
     static let loadedFootprint = 103 * megabyte
     static let loadRise = 42 * megabyte
-    static let transcriptionRise = 50 * megabyte
+    static let transcriptionRise = 55 * megabyte
     static let margin = 16 * megabyte
     /// What a second of 16 kHz audio costs while transcribing (16 kHz Float32 is 64 KB/s,
     /// counted at 128 KB/s for working headroom, as Parakeet's budget).
@@ -113,8 +93,7 @@ nonisolated enum KeyboardIvritHebrewBudget {
 /// Settings › Labs › Hebrew keyboard (`ivrit.ai`) preferences in the shared App Group so both
 /// `HEXMobile` and `HEXKeyboard` read them. **OFF by default.**
 nonisolated struct IvritHebrewSettings {
-    static let enabledKey = "experiments.hebrewIvrit"
-    static let launchArgument = "--experiment-hebrew-ivrit"
+    static let enabledKey = "experiments.hebrewKeyboard"
 
     private let defaults: UserDefaults?
 
@@ -172,11 +151,5 @@ nonisolated struct IvritHebrewSettings {
             ?? settings.keyboardDictationLanguage(preferred: preferred, osMajorVersion: osMajorVersion)
             ?? preferred.first
         return isHebrewIdentifier(wanted)
-    }
-
-    func applyLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
-        if arguments.contains(Self.launchArgument) {
-            isEnabled = true
-        }
     }
 }

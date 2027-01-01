@@ -192,17 +192,15 @@ nonisolated enum CohereNanoInstaller {
         session: URLSession = .shared,
         progress: @escaping @Sendable (Int64, Int64) -> Void = { _, _ in }
     ) async throws {
-        let offset = CleanupV3ModelStore.fileSize(of: partial) ?? 0
-        guard offset < release.bytes else {
-            progress(release.bytes, release.bytes)
-            return
+        do {
+            try await ResumableDownload.fetch(
+                release.downloadURL, to: partial, bytes: release.bytes, session: session, progress: progress
+            )
+        } catch ResumableDownload.Failure.badStatus(let status) {
+            throw InstallError.badStatus(status)
+        } catch ResumableDownload.Failure.sizeMismatch(let got, let expected) {
+            throw InstallError.sizeMismatch(got: got, expected: expected)
         }
-        var request = URLRequest(url: release.downloadURL)
-        if offset > 0 {
-            request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range")
-        }
-        let writer = CohereNanoArchiveWriter(url: partial, offset: offset, expected: release.bytes, progress: progress)
-        try await writer.run(request, session: session)
     }
 
     private static func isDirectory(_ url: URL, _ fm: FileManager) -> Bool {
@@ -210,108 +208,3 @@ nonisolated enum CohereNanoInstaller {
         return fm.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
     }
 }
-
-private nonisolated final class CohereNanoArchiveWriter: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-    private let lock = NSLock()
-    private let url: URL
-    private let offset: Int64
-    private let expected: Int64
-    private let progress: @Sendable (Int64, Int64) -> Void
-    private var handle: FileHandle?
-    private var written: Int64 = 0
-    private var lastReported: Int64 = -1
-    private var failure: Error?
-    private var continuation: CheckedContinuation<Void, Error>?
-
-    init(url: URL, offset: Int64, expected: Int64, progress: @escaping @Sendable (Int64, Int64) -> Void) {
-        self.url = url
-        self.offset = offset
-        self.expected = expected
-        self.progress = progress
-        if !FileManager.default.fileExists(atPath: url.path) {
-            FileManager.default.createFile(atPath: url.path, contents: nil)
-        }
-    }
-
-    func run(_ request: URLRequest, session: URLSession) async throws {
-        let task = session.dataTask(with: request)
-        task.delegate = self
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                lock.withLock { self.continuation = continuation }
-                task.resume()
-            }
-        } onCancel: {
-            task.cancel()
-        }
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        dataTask: URLSessionDataTask,
-        didReceive response: URLResponse,
-        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
-    ) {
-        let status = (response as? HTTPURLResponse)?.statusCode ?? (response.url?.isFileURL == true ? 200 : 0)
-        let opened: (Bool, Int64) = lock.withLock {
-            guard status == 200 || status == 206, let handle = try? FileHandle(forWritingTo: url) else {
-                failure = CohereNanoInstaller.InstallError.badStatus(status)
-                return (false, 0)
-            }
-            let start = status == 206 ? offset : 0
-            try? handle.truncate(atOffset: UInt64(start))
-            _ = try? handle.seekToEnd()
-            written = start
-            lastReported = start
-            self.handle = handle
-            return (true, start)
-        }
-        if opened.0 && opened.1 > 0 {
-            progress(opened.1, expected)
-        }
-        completionHandler(opened.0 ? .allow : .cancel)
-    }
-
-    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        let report: Int64? = lock.withLock {
-            guard let handle else { return nil }
-            let next = written + Int64(data.count)
-            guard next <= expected else {
-                failure = CohereNanoInstaller.InstallError.sizeMismatch(got: next, expected: expected)
-                dataTask.cancel()
-                return nil
-            }
-            do {
-                try handle.write(contentsOf: data)
-            } catch {
-                failure = error
-                dataTask.cancel()
-                return nil
-            }
-            written = next
-            let step = max(Int64(1), expected / 200)
-            guard written - lastReported >= step || written == expected else { return nil }
-            lastReported = written
-            return written
-        }
-        if let report {
-            progress(report, expected)
-        }
-    }
-
-    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        let (continuation, result): (CheckedContinuation<Void, Error>?, Error?) = lock.withLock {
-            try? handle?.close()
-            handle = nil
-            let continuation = self.continuation
-            self.continuation = nil
-            return (continuation, failure ?? error)
-        }
-        if let result {
-            continuation?.resume(throwing: result)
-        } else {
-            continuation?.resume()
-        }
-    }
-}
-
