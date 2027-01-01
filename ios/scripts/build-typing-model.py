@@ -99,34 +99,35 @@ LETTERS = {"en": "abcdefghijklmnopqrstuvwxyz'", "es": "abcdefghijklmnopqrstuvwxy
 BASES = {"ł": "l"}
 
 
+HEBREW_FINALS = "ךםןףץ"
+
+
 def hebrew_junk(word):
-    """A whole word of one letter repeated three or more times (ייי, אאאא), or a run of four
-    or more identical letters (אאאאאא, יייייי): the books' misreadings. Real Hebrew words
-    with three letters in a row (בבבל "in Babylon", מושתתת "based") stay."""
+    """A whole word of one letter repeated three or more times (ייי, אאאא), a run of four or
+    more identical letters (אאאאאא, יייייי), or a final-form letter anywhere but the end
+    (mirrored scans, "םע" for "עם"): the books' misreadings. Real Hebrew words with three
+    letters in a row (בבבל "in Babylon", מושתתת "based") stay."""
+    if any(x in HEBREW_FINALS for x in word[:-1]):
+        return True
     if len(word) >= 3 and len(set(word)) == 1:
         return True
     return re.search(r"(.)\1{3,}", word) is not None
 
 
-HEBREW_FINALS = "ךםןףץ"
 # Mirrored text: a word this many times rarer than itself read backwards is a scan read the
-# wrong way round ("רתוי" for "יותר"), unless HEBREW_KEEP lists it.
+# wrong way round ("רתוי" for "יותר"), unless HEBREW_KEEP lists it. The model doesn't offer it;
+# the validity list keeps it, as many such words are real.
 MIRROR_RATIO = 20
 HEBREW_KEEP = "he-reversed-keep.txt"
 
 
-def without_mirrored_hebrew(counts):
-    """`counts` (UTF-8 word -> count) less the books' junk and their mirrored Hebrew: a word with
-    a final-form letter anywhere but its end ("םע" for "עם"), or a rare reversal."""
+def mirrored_hebrew(counts):
+    """The words of `counts` (UTF-8 word -> count) the model leaves out as mirrored."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), HEBREW_KEEP), encoding="utf-8") as f:
         keep = {line.strip() for line in f if line.strip() and not line.startswith("#")}
-    kept = {}
-    for w, c in counts.items():
-        word = w.decode("utf-8")
-        mirrored = counts.get(word[::-1].encode("utf-8"), 0) >= MIRROR_RATIO * c and word not in keep
-        if not (hebrew_junk(word) or any(x in HEBREW_FINALS for x in word[:-1]) or mirrored):
-            kept[w] = c
-    return kept
+    return {w for w, c in counts.items()
+            if w.decode("utf-8") not in keep
+            and counts.get(w.decode("utf-8")[::-1].encode("utf-8"), 0) >= MIRROR_RATIO * c}
 
 
 CONTRACTIONS = {"en": {
@@ -284,8 +285,7 @@ def word_list(lang, work):
     if lang == "he":
         # No list: Hspell is AGPL, and prefixes (ו, ה, ב, ש) make forms no short list holds. The
         # MAX_WORDS commonest forms in the books are the vocabulary, minus the books' junk
-        # (repeated letters such as אאאאאא or יייי; real triple letters like בבבל stay) and
-        # mirrored scans (without_mirrored_hebrew).
+        # (hebrew_junk) and mirrored scans (mirrored_hebrew).
         return lambda w: not hebrew_junk(w)
     from spylls.hunspell import Dictionary
     dictionaries = []
@@ -430,12 +430,14 @@ def main(lang, work, out_path):
         for line in open(p, "rb"):
             w, c = line.rstrip(b"\n").split(b"\t")
             counts[w] = counts.get(w, 0) + int(c)
+    mirrored = set()
     if lang == "he":
-        counts = without_mirrored_hebrew(counts)
+        mirrored = mirrored_hebrew(counts)
+        counts = {w: c for w, c in counts.items() if not hebrew_junk(w.decode("utf-8"))}
     total = sum(counts.values())
     vocab_path = os.path.join(work, "vocab.tsv")
     if not os.path.exists(vocab_path):
-        ranked = sorted(counts, key=lambda w: (-counts[w], w))[: MAX_WORDS[lang] * 4]
+        ranked = sorted(counts.keys() - mirrored, key=lambda w: (-counts[w], w))[: MAX_WORDS[lang] * 4]
         texts = [w.decode("utf-8") for w in ranked]
         word_list(lang, work)  # downloads the list once, before the workers read it
         chunks = [texts[i::workers] for i in range(workers)]

@@ -1,10 +1,11 @@
-# Real Hebrew words whose mirror image the books count 20 times as often or more: they stay
-# in the model (build-typing-model.py's mirrored). Reviewed by hand among the words offered.
+# Real Hebrew words whose mirror image the books count 20 times as often or more: the model
+# still offers them (build-typing-model.py's mirrored_hebrew). Reviewed by hand.
 אהי
 אובמה
 אטיל
 איבת
 איה
+אכה
 ארב
 ארובה
 בוט
@@ -104,10 +105,12 @@
 לטבל
 ליעל
 לכבש
+לכד
 לכה
 לכו
 לשממה
 מגב
+עבש
 עגמה
 עורג
 עיגה
@@ -151,6 +154,7 @@
 תיבש
 תכשל
 תנומת
+תנחת
 תעב
 תעה
 תפוקת
