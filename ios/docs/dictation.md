@@ -459,7 +459,7 @@ on an iPhone are unmeasured.
 
 ## Hebrew keyboard (עברית, ivrit.ai)
 
-Settings › Labs › Hebrew keyboard (עברית) (off by default, `experiments.hebrewIvrit`) offers
+Settings › Labs › Hebrew keyboard (עברית) (off by default, `experiments.hebrewKeyboard`) offers
 עברית under Settings › Keyboard › Languages (see
 [keyboard.md](keyboard.md)) and turns on ivrit.ai dictation. It never edits the chosen
 keyboard languages or Dictation follows the keyboard; a download of the model starts on
@@ -468,16 +468,24 @@ file from `adolan/ivrit-whisper-large-v3-turbo-gguf` at its pinned revision
 (`IvritHebrewModelStore`, SHA-256 checked), 886 MB in the App Group. Hex's `HEXMobile`
 dictation uses it when Hebrew is the active dictation language, and the keyboard
 (`KeyboardIvritHebrew`) uses it in its own process so Hex need not be open; both run it
-through `IvritHebrewRuntime` on transcribe.cpp (Metal, with CPU/Accelerate when the app is
-in the background or the keyboard is hidden). The keyboard transcribes up to 60 s, leaves
-longer recordings to Apple's speech recognition, and checks memory before loading
-(`KeyboardIvritHebrewBudget`: 169 MB keyboard limit, 108 MB free before a load, 66 MB plus
-audio before a transcription, from measurements on an iPhone with a 177 MB keyboard limit);
-short of memory it leaves the model out and the Dictate key hands off to Hex
-(`KeyboardSelfDictation`). An interrupted transcription counts against the keyboard's
-`ParakeetLoadGuard` as its own strike, so two in a row set the model aside for a day even
-after successful loads; Try again in Settings forgets both the app's and the keyboard's
-guard. Settings › Labs swaps the model in place with Cohere Nano and Parakeet.
+through `IvritHebrewRuntime` on transcribe.cpp (Metal; CPU/Accelerate when the app is in the
+background). A hidden keyboard transcribes nothing: its dictation waits for the keyboard to
+come back, with the recording kept. The keyboard transcribes up to 60 s, leaves longer
+recordings to Apple's speech recognition, and checks memory before loading, once the other
+speech models' memory is back (`KeyboardIvritHebrewBudget`: 174 MB keyboard limit, 113 MB free
+before a load, 71 MB plus audio before a transcription, from measurements on an iPhone with a
+177 MB keyboard limit).
+
+The Dictate key hands Hebrew to Hex (`KeyboardSelfDictation`) when the keyboard's model can't
+dictate: not downloaded, short of memory to load, a load that failed, or set aside. Apple has
+no on-device Hebrew on many iPhones, so the keyboard doesn't try it first. An interrupted
+transcription counts against the keyboard's `ParakeetLoadGuard` as its own strike, so two in
+a row set the model aside for a day even after successful loads. Try again in Settings forgets
+both the app's and the keyboard's guard.
+
+In Hex, the Hebrew model takes the place of the 14-language model or Parakeet while Hebrew is
+the dictation language, and they come back when it is another. The download resumes from where
+it stopped.
 
 ## Speech model in keyboard (Settings › Dictation › Speech model in keyboard, iOS 26+)
 

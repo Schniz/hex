@@ -220,8 +220,8 @@ struct FullKeyboardSettings {
 
     /// Whether a swipe reads `language`'s layout: English and Spanish as ever, and with
     /// Settings › Labs › Swipe typing in more languages on every language
-    /// `typingModel(for:)` has a model for (French (France), Polish, and German while its model
-    /// is chosen). Elsewhere a drag stays a slide to another key.
+    /// `typingModel(for:)` has a model for (French (France), Polish, German while its model
+    /// is chosen, and Hebrew while Labs › Hebrew keyboard offers it). Elsewhere a drag stays a slide to another key.
     func swipesIn(_ language: KeyboardLanguage) -> Bool {
         swipeMoreLanguages ? typingModel(for: language) != nil : language.supportsSwipeTyping
     }

@@ -995,7 +995,7 @@ nonisolated enum KeyboardLanguage: String, CaseIterable, Sendable {
     }
 
     /// Automatic follows the dictation language: its layout, or English for a language
-    /// without one (Hebrew). Before any dictation language is known, the first
+    /// without one (Hebrew while Labs › Hebrew keyboard is off). Before any dictation language is known, the first
     /// iPhone keyboard, then preferred language, that has a layout. Hex's own input mode
     /// says nothing here: the keyboard reports the language typing there
     /// (`FullKeyboardView.syncLanguage`), so following it would only repeat the choice

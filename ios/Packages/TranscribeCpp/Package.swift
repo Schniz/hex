@@ -1,7 +1,7 @@
 // swift-tools-version: 5.9
 // transcribe.cpp v0.6.0 upstream release (desktop Hex links Anomaly's patched fork): the
-// release xcframework, plus its Swift wrapper copied unchanged from bindings/swift (upstream
-// publishes no Swift package).
+// release xcframework, plus its Swift wrapper copied unchanged from bindings/swift. Upstream's
+// bindings/swift/Package.swift is in a subdirectory, which SwiftPM can't depend on by URL.
 import PackageDescription
 
 let package = Package(

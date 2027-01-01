@@ -80,7 +80,7 @@ each page's title lined up with its cards' leading edge. An iPhone (compact widt
   it on a line of its own, and one it already ends with is not added twice);
   **Languages**: Hinglish (Hindi in Latin letters), Greeklish (Greek in Latin letters),
   Korean keyboard (두벌식), Hebrew keyboard (עברית) (off by default; on, it offers עברית under
-  Keyboard › Languages and downloads the ivrit.ai model (~886 MB on Wi-Fi), with its status
+  Keyboard › Languages and downloads the ivrit.ai Hebrew speech model (~886 MB on Wi-Fi), with its status
   and Download, Cancel, Try again or Remove row below the switch), Swipe typing in more
   languages (on until turned off) and German spatial autocorrect
   (greyed, its value kept, unless Autocorrect and Spatial autocorrect are on); **Keyboard

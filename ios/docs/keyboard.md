@@ -342,7 +342,7 @@ language's `<code>.capitals` (Android's `build-capitals.py` output, read in plac
 says which words are names: one the books write with a capital at least 95% of the time is no
 word typed all lowercase, so it takes its capital as `UITextChecker` gives one ("paris" ->
 "Paris", "jean" -> "Jean"; "marie", 94%, stays), and a listed name outside the model is a word.
-German's `de.capitals` is read in place through the same reader (`GermanCapitals`). Hebrew's model (`he.hextm`, 150,000 words, 2.64 MB) and packed list (`he.validb`, 250,000 words, 623,893 bytes) come from Google Books Hebrew shards with no spelling list; `he.validb` is membership only, as Polish's packed list is. With `fr.valid` French
+German's `de.capitals` is read in place through the same reader (`GermanCapitals`). With `fr.valid` French
 restores 86.1% of the accents the gate counts (81.1% with `UITextChecker`). English, Spanish
 and German keep `UITextChecker`: their own lists moved a gate number the wrong way.
 English's [typing policy checks](typing-policy-h1.md) protect technical tokens and precise
@@ -851,7 +851,7 @@ ticked and the keyboard left on Deutsch, a tester's English came out as German).
 puts a dictation language picked by hand back on Automatic at each switch (it used to write
 the keyboard's language as a pick, which stayed after Spanish was unticked or the switch
 turned off). Before iOS 26, where the switch isn't offered, Automatic still follows the
-keyboard, except where the iPhone's own language has no layout (Hebrew), as dictating is
+keyboard, except where the iPhone's own language has no layout (Hebrew with Labs › Hebrew keyboard off), as dictating is
 how that language gets written. **Bilingual autocorrect:**
 the first other chosen language with Latin letters and
 an iOS dictionary (`KeyboardLanguageList.partner`: English beside French, French beside
@@ -924,7 +924,7 @@ ignored. Unit tests only (`HangulComposerTests`, `HangulKeyboardTests`,
 `KoreanKeyboardGatingTests`): no CI compiles the iOS targets and no device run checks it.
 
 **עברית (SI-1452):** Settings › Labs › Hebrew keyboard (עברית) (off by default,
-`experiments.hebrewIvrit`) offers עברית under Settings › Keyboard › Languages, like Korean: it
+`experiments.hebrewKeyboard`) offers עברית under Settings › Keyboard › Languages, like Korean: it
 never edits the chosen languages or Dictation follows the keyboard itself. The keys are the
 standard Israeli SI-1452 rows (8, 10 and 9 letters; delete ends row 1; no shift key), 123,
 #+= and emoji return to letters as אבג (`KeyboardLanguage.lettersKeyLabel`), with niqqud and
@@ -934,7 +934,11 @@ and Spatial autocorrect read `he.hextm` (Google Books Hebrew counts) and `he.val
 next 250,000 forms, membership only, packed from the original 4.4 MB `he.valid` by
 `scripts/pack-valid-words.py`); the builder drops the books' junk (a single letter repeated
 three or more times, or a run of four or more identical letters: אאאאאא, יייי) while keeping
-real triple-letter words (בבבל, מושתתת). The model alphabet has letters only, so words with
+real triple-letter words (בבבל, מושתתת), and mirrored text from scanned books: a word with a
+final-form letter anywhere but its end (םע for עם), or one at least 20 times rarer than it
+read backwards (רתוי for יותר), except the real words reviewed in
+`scripts/he-reversed-keep.txt`. Hebrew has no typing-gate result: its autocorrect and swipe
+accuracy are unmeasured. The model alphabet has letters only, so words with
 geresh, gershayim or an apostrophe (צה״ל, ג'ינס) are not in it; autocorrect leaves such a
 token exactly as typed and never guesses over it (`AutocorrectEngine.hasHebrewJoiners`).
 With the lab off the language isn't listed, Automatic never picks it, and a stored "he" is
@@ -1084,8 +1088,8 @@ nothing; Apple offers no ĳ ligature, so neither does Hex; its currency key is �
 Serbian Latin keyboard has no keys of its own for č ć đ š ž, they are held on c, d, s
 and z), as Apple's iOS keyboards
 lay them out (`KeyboardLanguage`: letter rows, long-press accents, spelling dictionary).
-Automatic follows the dictation language (Hebrew, Cyrillic Serbian and other
-languages without a layout get English until Labs › Hebrew keyboard offers Hebrew; Serbian only in Latin script, `sr-Latn`);
+Automatic follows the dictation language (Cyrillic Serbian, Hebrew with Labs › Hebrew keyboard
+off and other languages without a layout get English; Serbian only in Latin script, `sr-Latn`);
 before any dictation language is known, the first iPhone
 keyboard, then preferred language, that has a layout. It doesn't read back the input mode
 Hex reports (`primaryLanguage`), which is derived from this choice, and Hex's own entry

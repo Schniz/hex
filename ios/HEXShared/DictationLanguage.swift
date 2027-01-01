@@ -190,7 +190,8 @@ nonisolated struct LanguageSettings {
     /// 150: with English and Deutsch ticked and the keyboard left on Deutsch, English speech
     /// came out as German). Before iOS 26 the switch and the Dictation language menu aren't
     /// offered, so Automatic still follows the keyboard there, except where the iPhone's own
-    /// language has no layout to type it (Hebrew) and dictating is how it gets written.
+    /// language has no layout to type it (Hebrew with Labs › Hebrew keyboard off) and dictating is
+    /// how it gets written.
     func keyboardDictationLanguage(
         preferred: [String] = Locale.preferredLanguages,
         region: String? = Locale.current.region?.identifier,
