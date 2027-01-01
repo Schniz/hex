@@ -53,8 +53,9 @@ nonisolated enum IvritHebrewModelStore {
 /// - `loadHeadroom` is the load's rise (42 MB, as Parakeet's measured load window), the
 ///   transcription's rise and the margin: 113 MB free before loading. At 177 MB that is the
 ///   116–131 MB free the measurements imply before a load, minus headroom.
-/// Short of this goes to Hex, as Parakeet's `KeyboardParakeetBudget` does. `available` 0 is a
-/// process iOS sets no limit for (the simulator): it may.
+/// Short of room to load, Hebrew dictation goes to Hex (`KeyboardSelfDictation`); a loaded
+/// model short of room for one recording leaves it to Apple's speech recognition. `available`
+/// 0 is a process iOS sets no limit for (the simulator): it may.
 nonisolated enum KeyboardIvritHebrewBudget {
     static let megabyte = 1_048_576
     static let loadedFootprint = 103 * megabyte

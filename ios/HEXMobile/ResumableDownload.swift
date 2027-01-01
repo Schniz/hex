@@ -132,4 +132,3 @@ private nonisolated final class ResumableDownloadWriter: NSObject, URLSessionDat
         }
     }
 }
-

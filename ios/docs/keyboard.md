@@ -934,10 +934,10 @@ and Spatial autocorrect read `he.hextm` (Google Books Hebrew counts) and `he.val
 next 250,000 forms, membership only, packed from the original 4.4 MB `he.valid` by
 `scripts/pack-valid-words.py`); the builder drops the books' junk (a single letter repeated
 three or more times, or a run of four or more identical letters: אאאאאא, יייי) while keeping
-real triple-letter words (בבבל, מושתתת), and mirrored text from scanned books: a word with a
-final-form letter anywhere but its end (םע for עם), or one at least 20 times rarer than it
-read backwards (רתוי for יותר), except the real words reviewed in
-`scripts/he-reversed-keep.txt`. Hebrew has no typing-gate result: its autocorrect and swipe
+real triple-letter words (בבבל, מושתתת). It also drops mirrored text from scanned books: from
+both files a word with a final-form letter anywhere but its end (םע for עם), and from the model
+only, one at least 20 times rarer than it read backwards (רתוי for יותר), except the real words
+reviewed in `scripts/he-reversed-keep.txt`. Hebrew has no typing-gate result: its autocorrect and swipe
 accuracy are unmeasured. The model alphabet has letters only, so words with
 geresh, gershayim or an apostrophe (צה״ל, ג'ינס) are not in it; autocorrect leaves such a
 token exactly as typed and never guesses over it (`AutocorrectEngine.hasHebrewJoiners`).

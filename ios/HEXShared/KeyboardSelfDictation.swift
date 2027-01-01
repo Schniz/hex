@@ -87,8 +87,8 @@ nonisolated struct KeyboardSelfDictation {
         // tap can say so with Open Hex instead of failing through the capture.
         if KeyboardCaptureAvailability(defaults: defaults).isUnavailable { return .webCapture }
         let languages = LanguageSettings(defaults: defaults)
-        // Labs › Hebrew keyboard has its own model, so Apple's doesn't matter, and few iPhones
-        // have Apple's Hebrew on device: without its own model the keyboard hands over to Hex.
+        // Labs › Hebrew keyboard has its own model, so Apple's doesn't matter, and Apple's Hebrew
+        // may not be installed: without its own model the keyboard hands over to Hex.
         if IvritHebrewSettings.isHebrewActive(settings: languages, defaults: defaults) {
             let tookKeyboardDown = ParakeetLoadGuard(
                 model: IvritHebrewSettings.keyboardLoadGuardModel, defaults: defaults ?? .standard

@@ -219,7 +219,7 @@ final class IvritHebrewDownload {
         state = .downloading(received: 0, total: IvritHebrewModelStore.expectedBytes)
         let onProgress: @Sendable (Int64, Int64) -> Void = { [weak self] received, total in
             Task { @MainActor [weak self] in
-                guard let self, self.task != nil, self.runGeneration == gen else { return }
+                guard let self, self.task != nil, self.runGeneration == gen, self.state != .preparing else { return }
                 self.state = .downloading(received: received, total: total)
             }
         }
@@ -381,7 +381,8 @@ struct IvritHebrewStatus: View {
     static var dictatesHebrew: Bool {
         let languages = LanguageSettings()
         return IvritHebrewSettings.isHebrewActive(settings: languages)
-            || (languages.dictationFollowsKeyboard && languages.keyboardLanguages.contains(.hebrew))
+            || (languages.dictationFollowsKeyboard && languages.keyboardLanguages.count > 1
+                && languages.keyboardLanguages.contains(.hebrew))
     }
 
     @ViewBuilder
