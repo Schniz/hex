@@ -159,6 +159,14 @@ extension DictationController {
             CohereNanoDownload.shared.startAutomaticallyIfNeeded()
             return
         }
+        if Self.hebrewKeepsTheEngine(
+            engine: engine,
+            chosen: IvritHebrewTranscriber.chosenLanguage(availableMemory: 0),
+            installed: IvritHebrewModelStore.isInstalled()
+        ) {
+            CohereNanoDownload.shared.settle()
+            return
+        }
         if engine == .cohereNano, isModelReady {
             CohereNanoDownload.shared.settle()
             return
@@ -172,6 +180,16 @@ extension DictationController {
                 String(localized: "Not enough memory for the 14-language speech model. Hex is using its usual model.")
             )
         }
+    }
+
+    /// Whether the 14-language model stays out of the way: the Hebrew model dictates, or is
+    /// downloaded and the dictation language is Hebrew.
+    nonisolated static func hebrewKeepsTheEngine(
+        engine: DictationEngine,
+        chosen: String?,
+        installed: Bool
+    ) -> Bool {
+        engine == .ivritHebrew || (chosen != nil && installed)
     }
 
     func cohereNanoLoaded() {
