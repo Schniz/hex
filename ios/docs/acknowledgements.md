@@ -18,7 +18,8 @@ The app shows these under Settings › Acknowledgements (`HEXMobile/Acknowledgem
   and Italian use corpus spellings, retaining French and Italian elisions. English and
   Spanish use the spelling lists below. Hebrew has no spelling list: its words are the books'
   commonest forms, dropping runs of repeated letters (junk such as אאאאאא) while keeping real
-  triple-letter words, with the next 250,000 forms as the validity list.
+  triple-letter words, and mirrored scans (words read backwards), with the next 250,000 forms
+  as the validity list.
 - **SCOWL:** English words are checked against SCOWL (Spell Checker Oriented Word Lists)
   and VarCon by Kevin Atkinson, sizes up to 70 (<http://wordlist.aspell.net/>). Copyright
   2000-2018 by Kevin Atkinson. Permission to use, copy, modify, distribute and sell these

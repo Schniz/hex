@@ -103,11 +103,30 @@ def hebrew_junk(word):
     """A whole word of one letter repeated three or more times (ייי, אאאא), or a run of four
     or more identical letters (אאאאאא, יייייי): the books' misreadings. Real Hebrew words
     with three letters in a row (בבבל "in Babylon", מושתתת "based") stay."""
-    if not isinstance(word, str):
-        word = word.decode("utf-8", "replace")
     if len(word) >= 3 and len(set(word)) == 1:
         return True
     return re.search(r"(.)\1{3,}", word) is not None
+
+
+HEBREW_FINALS = "ךםןףץ"
+# Mirrored text: a word this many times rarer than itself read backwards is a scan read the
+# wrong way round ("רתוי" for "יותר"), unless HEBREW_KEEP lists it.
+MIRROR_RATIO = 20
+HEBREW_KEEP = "he-reversed-keep.txt"
+
+
+def without_mirrored_hebrew(counts):
+    """`counts` (UTF-8 word -> count) less the books' junk and their mirrored Hebrew: a word with
+    a final-form letter anywhere but its end ("םע" for "עם"), or a rare reversal."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), HEBREW_KEEP), encoding="utf-8") as f:
+        keep = {line.strip() for line in f if line.strip() and not line.startswith("#")}
+    kept = {}
+    for w, c in counts.items():
+        word = w.decode("utf-8")
+        mirrored = counts.get(word[::-1].encode("utf-8"), 0) >= MIRROR_RATIO * c and word not in keep
+        if not (hebrew_junk(word) or any(x in HEBREW_FINALS for x in word[:-1]) or mirrored):
+            kept[w] = c
+    return kept
 
 
 CONTRACTIONS = {"en": {
@@ -265,7 +284,8 @@ def word_list(lang, work):
     if lang == "he":
         # No list: Hspell is AGPL, and prefixes (ו, ה, ב, ש) make forms no short list holds. The
         # MAX_WORDS commonest forms in the books are the vocabulary, minus the books' junk
-        # (repeated letters such as אאאאאא or יייי; real triple letters like בבבל stay).
+        # (repeated letters such as אאאאאא or יייי; real triple letters like בבבל stay) and
+        # mirrored scans (without_mirrored_hebrew).
         return lambda w: not hebrew_junk(w)
     from spylls.hunspell import Dictionary
     dictionaries = []
@@ -411,10 +431,10 @@ def main(lang, work, out_path):
             w, c = line.rstrip(b"\n").split(b"\t")
             counts[w] = counts.get(w, 0) + int(c)
     if lang == "he":
-        counts = {w: c for w, c in counts.items() if not hebrew_junk(w)}
+        counts = without_mirrored_hebrew(counts)
     total = sum(counts.values())
     vocab_path = os.path.join(work, "vocab.tsv")
-    if lang == "he" or not os.path.exists(vocab_path):
+    if not os.path.exists(vocab_path):
         ranked = sorted(counts, key=lambda w: (-counts[w], w))[: MAX_WORDS[lang] * 4]
         texts = [w.decode("utf-8") for w in ranked]
         word_list(lang, work)  # downloads the list once, before the workers read it
