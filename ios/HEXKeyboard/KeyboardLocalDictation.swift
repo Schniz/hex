@@ -1030,7 +1030,8 @@ final class KeyboardLocalDictation {
             KeyboardInterruptedRecording.clear(jobID: record.jobID)
             return
         }
-        // A Hebrew recording waits for עברית, and any recording made on it for Hebrew's model.
+        // A Hebrew recording waits until Hebrew is active. While it is, every left recording
+        // waits until the Hebrew model can load.
         if IvritHebrewSettings.isHebrewActive()
             ? KeyboardIvritHebrew.shared.cannotLoad
             : IvritHebrewSettings.isHebrewIdentifier(record.language) { return }
