@@ -32,6 +32,7 @@ final class KeyboardViewController: UIInputViewController {
     private static var onScreen = KeyboardsOnScreen() {
         didSet {
             guard onScreen != oldValue else { return }
+            KeyboardIvritHebrew.shared.keyboardVisibilityChanged(onScreen.count > 0)
             NotificationCenter.default.post(name: onScreenDidChange, object: nil)
         }
     }
@@ -66,6 +67,8 @@ final class KeyboardViewController: UIInputViewController {
     /// How long the note that a dictation went in as spoken stays up.
     static let translationNoteDuration: TimeInterval = 8
     var isShown = false
+    /// `syncSpeechModel` last picked the Hebrew model.
+    var speechModelIsHebrew = false
     private var isSyncingFromBridge = false
     /// Retired while a newer Hex keyboard sits over this one in the same field (`KeyboardsOnScreen`):
     /// keeps listening and restores its surface if the newer one goes away.
@@ -161,7 +164,6 @@ final class KeyboardViewController: UIInputViewController {
         mountSurface()
         fullKeyboard?.prepareForField()
         isShown = true
-        KeyboardIvritHebrew.shared.keyboardVisibilityChanged(true)
         Self.onScreen.appeared(keyboardID, in: currentDocument)
         updateBackdrop()
         beginTypingLogSession(trigger: "appear")
@@ -213,19 +215,7 @@ final class KeyboardViewController: UIInputViewController {
             // Settings › Dictation › Speech model in keyboard: last, and it loads off the main thread.
             // After a memory warning it loads nothing, and says so.
             if let self, self.isShown, self.hasFullAccess {
-                if KeyboardIvritHebrew.wantsTakeover() {
-                    KeyboardParakeet.shared.releaseForOtherModel()
-                    KeyboardCohereNano.shared.releaseIfUnused()
-                    KeyboardIvritHebrew.shared.warmUp(memoryWarned: self.memoryWarned)
-                } else if KeyboardCohereNano.wantsTakeover() {
-                    KeyboardIvritHebrew.shared.releaseIfUnused()
-                    KeyboardParakeet.shared.releaseForOtherModel()
-                    KeyboardCohereNano.shared.warmUp(memoryWarned: self.memoryWarned)
-                } else {
-                    KeyboardIvritHebrew.shared.releaseIfUnused()
-                    KeyboardCohereNano.shared.releaseIfUnused()
-                    KeyboardParakeet.shared.warmUp(memoryWarned: self.memoryWarned)
-                }
+                self.syncSpeechModel()
             }
         }
         launchWork = [lexicon, optional, autoStart]
@@ -275,7 +265,6 @@ final class KeyboardViewController: UIInputViewController {
         TypingJournal.sharedIfEnabled()?.flush()
         AdaptiveTouch.current?.save()
         isShown = false
-        KeyboardIvritHebrew.shared.keyboardVisibilityChanged(false)
         Self.onScreen.disappeared(keyboardID)
         launchWork.forEach { $0.cancel() }
         launchWork = []
@@ -670,7 +659,6 @@ final class KeyboardViewController: UIInputViewController {
         barCoreHaptics = nil
         isShown = false
         isRetired = true
-        KeyboardIvritHebrew.shared.keyboardVisibilityChanged(false)
         launchWork.forEach { $0.cancel() }
         launchWork = []
         liveTyping.keyboardWillHide()
@@ -688,7 +676,6 @@ final class KeyboardViewController: UIInputViewController {
         mountSurface()
         fullKeyboard?.prepareForField()
         isShown = true
-        KeyboardIvritHebrew.shared.keyboardVisibilityChanged(true)
         syncFromBridge(animated: false)
         schedulePoll(force: true)
         if viewIfLoaded?.window != nil {
@@ -1343,6 +1330,7 @@ final class KeyboardViewController: UIInputViewController {
             ? nil
             : KeyboardSelfDictation().handoffReason(
                 hasMemoryToStart: localDictation.hasMemoryToStart,
+                hebrewLoads: !KeyboardIvritHebrew.shared.cannotLoad,
                 includeRecentHandoff: false
             )
         let available = reason == nil

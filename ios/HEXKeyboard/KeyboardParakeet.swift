@@ -385,24 +385,40 @@ final class KeyboardParakeet {
         }
     }
 
+    /// A cancelled load and releases still under way, for a model that measures memory next.
+    private var unloading: Task<Void, Never>?
+
+    func waitUntilUnloaded() async {
+        await unloading?.value
+    }
+
+    private func noteUnloading(_ task: Task<Void, Never>) {
+        let before = unloading
+        unloading = Task {
+            await before?.value
+            await task.value
+        }
+    }
+
     /// Unloads Parakeet when another in-keyboard speech model takes over.
     func releaseForOtherModel() {
         if let inFlight = loadTask {
             loadTask = nil
             inFlight.cancel()
+            noteUnloading(inFlight)
         }
         guard loaded != nil else { return }
         if isTranscribing {
             releasesAfterTranscription = true
         } else {
-            release(reason: "14-language model active")
+            release(reason: "another model active")
         }
     }
 
     private func release(reason: String) {
         guard let current = loaded else { return }
         loaded = nil
-        Task { await current.manager.cleanup() }
+        noteUnloading(Task { await current.manager.cleanup() })
         if KeyboardParakeetSettings().isEnabled {
             KeyboardParakeetSettings().setKeyboardState(nil)
         }
@@ -594,10 +610,13 @@ nonisolated final class FootprintPeak: @unchecked Sendable {
 @available(iOS 26.0, *)
 enum KeyboardTranscription {
     static func transcribe(_ url: URL, hints: [String], audioSeconds: Double) async throws -> (String, SpeechLanguage, String) {
-        if IvritHebrewSettings.isHebrewActive(),
-           let hebrew = await KeyboardIvritHebrew.shared.transcribe(url, audioSeconds: audioSeconds) {
-            noteLanguage(hebrew.language)
-            return (hebrew.text, hebrew.language, hebrew.engine)
+        if IvritHebrewSettings.isHebrewActive() {
+            if let hebrew = await KeyboardIvritHebrew.shared.transcribe(url, audioSeconds: audioSeconds) {
+                noteLanguage(hebrew.language)
+                return (hebrew.text, hebrew.language, hebrew.engine)
+            }
+            // Given up on while it waited for the keyboard: no other engine reads the recording.
+            try Task.checkCancellation()
         }
         if CohereNanoSettings().isEnabled,
            let cohere = await KeyboardCohereNano.shared.transcribe(url, audioSeconds: audioSeconds) {

@@ -31,6 +31,10 @@ extension KeyboardViewController {
     /// dictation is Apple Speech).
     func syncLanguageState() {
         guard KeyboardLocalDictation.isSupported else { return }
+        // Switching to or from עברית moves the keyboard's speech model to or from Hebrew's.
+        if isShown, hasFullAccess, mayRunOptionalWork, KeyboardIvritHebrew.wantsTakeover() != speechModelIsHebrew {
+            syncSpeechModel()
+        }
         let settings = LanguageSettings()
         let explicit = settings.dictationLanguage
         let automatic = settings.keyboardDictationLanguage() ?? settings.automaticDictationLanguage
@@ -44,11 +48,10 @@ extension KeyboardViewController {
         let hinglish = HinglishSettings().isEnabled
         let greeklish = GreeklishSettings().isEnabled
         let ivritHebrew = IvritHebrewSettings().isEnabled
-        let currentKeyboard = settings.currentKeyboardLanguage?.rawValue ?? ""
         let signature = [
             explicit ?? "", automatic ?? "", recent.joined(separator: ","), removed.joined(separator: ","),
             "\(supported.count)",
-            target ?? "", "\(hinglish)", "\(greeklish)", "\(ivritHebrew)", currentKeyboard,
+            target ?? "", "\(hinglish)", "\(greeklish)", "\(ivritHebrew)",
             translationLanguage ?? "", "\(translationLanguages?.count ?? -1)",
         ].joined(separator: "|")
         guard signature != languageSignature else { return }
@@ -70,22 +73,26 @@ extension KeyboardViewController {
             )
         } ?? []
         if viewModel.translationTargetChoices != targets { viewModel.translationTargetChoices = targets }
-        if isShown, hasFullAccess, mayRunOptionalWork {
-            if KeyboardIvritHebrew.wantsTakeover() {
-                KeyboardParakeet.shared.releaseForOtherModel()
-                KeyboardCohereNano.shared.releaseIfUnused()
-                KeyboardIvritHebrew.shared.warmUp(memoryWarned: memoryWarned)
-            } else if KeyboardCohereNano.wantsTakeover() {
-                KeyboardIvritHebrew.shared.releaseIfUnused()
-                KeyboardParakeet.shared.releaseForOtherModel()
-                KeyboardCohereNano.shared.warmUp(memoryWarned: memoryWarned)
-            } else {
-                KeyboardIvritHebrew.shared.releaseIfUnused()
-                KeyboardCohereNano.shared.releaseIfUnused()
-                KeyboardParakeet.shared.warmUp(memoryWarned: memoryWarned)
-            }
-        }
         listTranslationLanguagesIfNeeded()
+    }
+
+    /// Settings › Dictation › Speech model in keyboard: warms the model the next dictation uses
+    /// and releases the others.
+    func syncSpeechModel() {
+        speechModelIsHebrew = KeyboardIvritHebrew.wantsTakeover()
+        if speechModelIsHebrew {
+            KeyboardParakeet.shared.releaseForOtherModel()
+            KeyboardCohereNano.shared.releaseIfUnused()
+            KeyboardIvritHebrew.shared.warmUp(memoryWarned: memoryWarned)
+        } else if KeyboardCohereNano.wantsTakeover() {
+            KeyboardIvritHebrew.shared.releaseIfUnused()
+            KeyboardParakeet.shared.releaseForOtherModel()
+            KeyboardCohereNano.shared.warmUp(memoryWarned: memoryWarned)
+        } else {
+            KeyboardIvritHebrew.shared.releaseIfUnused()
+            KeyboardCohereNano.shared.releaseIfUnused()
+            KeyboardParakeet.shared.warmUp(memoryWarned: memoryWarned)
+        }
     }
 
     func listTranslationLanguagesIfNeeded() {

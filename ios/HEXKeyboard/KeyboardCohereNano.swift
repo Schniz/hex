@@ -42,6 +42,12 @@ final class KeyboardCohereNano {
     private var lastNote = ""
 
     var isLoading: Bool { loadTask != nil }
+    private var cancelledLoad: Task<Void, Never>?
+
+    /// A cancelled load still holds its memory until it returns.
+    func waitUntilUnloaded() async {
+        await cancelledLoad?.value
+    }
 
     nonisolated static func loadGuard(
         defaults: UserDefaults = KeyboardBridge.sharedDefaults ?? .standard
@@ -301,6 +307,7 @@ final class KeyboardCohereNano {
         if let inFlight = loadTask {
             loadTask = nil
             inFlight.cancel()
+            cancelledLoad = inFlight
         }
         guard loaded != nil else { return }
         if isTranscribing {

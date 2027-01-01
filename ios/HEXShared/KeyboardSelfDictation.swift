@@ -19,7 +19,8 @@ nonisolated struct KeyboardSelfDictation {
         /// (`KeyboardCaptureAvailability`): iOS Lockdown Mode turns `getUserMedia` and Web Audio
         /// off, so nothing the keyboard does can record. Dictation in Hex still works.
         case webCapture
-        /// The language's model is in Hex and doesn't fit in the keyboard (Labs › Hebrew keyboard).
+        /// Labs › Hebrew keyboard's model can't dictate in the keyboard: not downloaded, it once
+        /// ended the keyboard, or it didn't load here (short of memory). Hex has it.
         case runsInHex
         /// Hex saw the keyboard open it for a dictation, whatever the keyboard's reason.
         case openedHex
@@ -72,6 +73,8 @@ nonisolated struct KeyboardSelfDictation {
         osMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
         now: Date = Date(),
         hasMemoryToStart: Bool = true,
+        hebrewLoads: Bool = true,
+        hebrewInstalled: Bool = IvritHebrewModelStore.isInstalled(),
         includeRecentHandoff: Bool = true
     ) -> Reason? {
         guard osMajorVersion >= Self.firstVersion else { return .openedHex }
@@ -84,13 +87,13 @@ nonisolated struct KeyboardSelfDictation {
         // tap can say so with Open Hex instead of failing through the capture.
         if KeyboardCaptureAvailability(defaults: defaults).isUnavailable { return .webCapture }
         let languages = LanguageSettings(defaults: defaults)
-        // Labs › Hebrew keyboard has its own model, so Apple's doesn't matter. Hex takes over
-        // only if the model once took the keyboard down, or isn't downloaded.
+        // Labs › Hebrew keyboard has its own model, so Apple's doesn't matter, and few iPhones
+        // have Apple's Hebrew on device: without its own model the keyboard hands over to Hex.
         if IvritHebrewSettings.isHebrewActive(settings: languages, defaults: defaults) {
             let tookKeyboardDown = ParakeetLoadGuard(
                 model: IvritHebrewSettings.keyboardLoadGuardModel, defaults: defaults ?? .standard
             ).lastLoadWasInterrupted
-            if tookKeyboardDown || !IvritHebrewModelStore.isInstalled() { return .runsInHex }
+            if tookKeyboardDown || !hebrewLoads || !hebrewInstalled { return .runsInHex }
             if !hasMemoryToStart || Self.simulatesShortMemory(defaults) { return .memory }
             return nil
         }

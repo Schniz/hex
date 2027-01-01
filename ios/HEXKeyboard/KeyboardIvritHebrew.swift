@@ -24,26 +24,24 @@ final class KeyboardIvritHebrew {
 
     private var loaded: Loaded?
     private var loadTask: Task<Void, Never>?
+    /// A load that was cancelled and may still hold its memory.
+    private var cancelledLoad: Task<Void, Never>?
     private var setAside = false
+    private var shortOfMemory = false
     private var notedLaunch = false
     private var memoryWarnedAt: Date?
     private var isTranscribing = false
     private var releasesAfterTranscription = false
-    /// The keyboard is on screen: Metal work may run (iOS refuses it in a backgrounded app).
     private var isKeyboardVisible = false
 
     var isLoading: Bool { loadTask != nil }
+    /// The model didn't load here, so a Hebrew dictation goes to Hex (`KeyboardSelfDictation`).
+    var cannotLoad: Bool { setAside || shortOfMemory }
 
-    /// Called as the keyboard appears or hides, so a transcription that starts after it gates
-    /// CPU work instead of Metal, as Hex's own transcriber does when backgrounded.
+    /// A hidden keyboard transcribes nothing: iOS limits its GPU work, and the CPU's memory
+    /// is unmeasured here. A dictation waits for the keyboard, its recording kept.
     func keyboardVisibilityChanged(_ visible: Bool) {
         isKeyboardVisible = visible
-    }
-
-    /// The backend for each load and dictation: Metal while the keyboard is up, CPU/Accelerate
-    /// once it is hidden (the runtime swaps the session when this changes).
-    private static func backend() -> @MainActor @Sendable () -> Backend {
-        { KeyboardIvritHebrew.shared.isKeyboardVisible ? .metal : .cpuAccel }
     }
 
     nonisolated static func loadGuard(
@@ -78,34 +76,37 @@ final class KeyboardIvritHebrew {
         if loaded?.directory == modelFolder { return }
         guard loadTask == nil, !setAside else { return }
         if memoryWarned || memoryWarnedAt.map({ Date().timeIntervalSince($0) < Self.reloadAfterWarning }) == true {
-            Self.stage("not loaded after a memory warning")
+            shortOfMemory = true
+            KeyboardProbeLog.shared.write("ivrit-hebrew: not loaded after a memory warning \(KeyboardParakeet.memory())")
             return
         }
-        let memory = KeyboardParakeet.memory()
-        guard KeyboardIvritHebrewBudget.allowsLoad(footprint: memory.footprint, available: memory.available) else {
-            Self.stage("not loaded, short of memory")
-            KeyboardProbeLog.shared.write("ivrit-hebrew: not loaded, short of memory \(memory)")
-            return
-        }
-        if loaded != nil {
-            release(reason: "file changed")
-        }
+        release(reason: "file changed")
 
-        Self.stage("loading")
         let started = Date()
-
+        let cancelled = cancelledLoad
         loadTask = Task { [weak self] in
+            // The other models' memory, and a cancelled load's, comes back first.
+            await cancelled?.value
+            await KeyboardParakeet.shared.waitUntilUnloaded()
+            await KeyboardCohereNano.shared.waitUntilUnloaded()
+            guard let self, !Task.isCancelled else { return }
+            let memory = KeyboardParakeet.memory()
+            guard KeyboardIvritHebrewBudget.allowsLoad(footprint: memory.footprint, available: memory.available) else {
+                self.loadTask = nil
+                self.shortOfMemory = true
+                KeyboardProbeLog.shared.write("ivrit-hebrew: not loaded, short of memory \(memory)")
+                return
+            }
+            self.shortOfMemory = false
+            KeyboardProbeLog.shared.write("ivrit-hebrew: loading \(memory)")
             let loads = Self.loadGuard()
             loads.begin()
             var finishedOK = false
             defer { loads.end(loaded: finishedOK) }
 
             do {
-                let runtime = try await IvritHebrewRuntime.load(from: modelFolder, backend: Self.backend())
-                guard let self, !Task.isCancelled,
-                      self.memoryWarnedAt.map({ $0 < started }) ?? true else {
-                    return
-                }
+                let runtime = try await IvritHebrewRuntime.load(from: modelFolder)
+                guard !Task.isCancelled, self.memoryWarnedAt.map({ $0 < started }) ?? true else { return }
                 self.loadTask = nil
                 let seconds = Date().timeIntervalSince(started)
                 finishedOK = true
@@ -117,18 +118,14 @@ final class KeyboardIvritHebrew {
                     cold: cold,
                     at: Date()
                 )
-                Self.stage("loaded")
                 let finalMem = KeyboardParakeet.memory()
                 KeyboardProbeLog.shared.write(
                     "ivrit-hebrew: loaded in \(String(format: "%.1f", seconds)) s (\(cold ? "cold" : "warm")) \(finalMem)"
                 )
-            } catch is CancellationError {
-                self?.loadTask = nil
             } catch {
-                guard let self, !Task.isCancelled else { return }
+                guard !Task.isCancelled else { return }
                 self.loadTask = nil
                 self.setAside = true
-                Self.stage("load failed: \(error)")
                 KeyboardProbeLog.shared.write("ivrit-hebrew: didn't load: \(error) \(KeyboardParakeet.memory())")
             }
         }
@@ -140,7 +137,19 @@ final class KeyboardIvritHebrew {
         }
     }
 
+    private func cancelLoad() -> Bool {
+        guard let inFlight = loadTask else { return false }
+        loadTask = nil
+        inFlight.cancel()
+        cancelledLoad = inFlight
+        return true
+    }
+
     func transcribe(_ url: URL, audioSeconds: Double) async -> KeyboardParakeet.Transcript? {
+        guard Self.choice() != nil else { return nil }
+        while !isKeyboardVisible {
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return nil }
+        }
         guard let modelFolder = Self.choice() else { return nil }
         let before = KeyboardParakeet.memory()
         func fallback(_ reason: String) -> KeyboardParakeet.Transcript? {
@@ -165,7 +174,6 @@ final class KeyboardIvritHebrew {
         let guardRun = Self.loadGuard()
         guardRun.beginTranscription()
         var ran = false
-        Self.stage("transcribing")
         defer {
             guardRun.endTranscription(worked: ran)
             isTranscribing = false
@@ -182,7 +190,6 @@ final class KeyboardIvritHebrew {
             ran = true
             let seconds = Date().timeIntervalSince(started)
             let peak = sampler.stop()
-            Self.stage("transcribed, peak \(Int(KeyboardParakeet.mb(peak))) MB")
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return fallback("heard nothing") }
             let after = KeyboardParakeet.memory()
@@ -207,20 +214,18 @@ final class KeyboardIvritHebrew {
             )
         } catch {
             _ = sampler.stop()
-            Self.stage("failed: \(error)")
             return fallback("failed: \(error)")
         }
     }
 
     func handleMemoryWarning() {
         memoryWarnedAt = Date()
-        if let inFlight = loadTask {
-            loadTask = nil
-            inFlight.cancel()
-            Self.stage("load cancelled for a memory warning")
+        if cancelLoad() {
+            shortOfMemory = true
             KeyboardProbeLog.shared.write("ivrit-hebrew: load cancelled for a memory warning \(KeyboardParakeet.memory())")
         }
         guard loaded != nil else { return }
+        shortOfMemory = true
         if isTranscribing {
             releasesAfterTranscription = true
         } else {
@@ -231,11 +236,9 @@ final class KeyboardIvritHebrew {
     func releaseIfUnused() {
         if !IvritHebrewSettings().isEnabled {
             setAside = false
+            shortOfMemory = false
         }
-        if let inFlight = loadTask {
-            loadTask = nil
-            inFlight.cancel()
-        }
+        _ = cancelLoad()
         guard loaded != nil else { return }
         if isTranscribing {
             releasesAfterTranscription = true
@@ -248,20 +251,5 @@ final class KeyboardIvritHebrew {
         guard loaded != nil else { return }
         loaded = nil
         KeyboardProbeLog.shared.write("ivrit-hebrew: released (\(reason)) \(KeyboardParakeet.memory())")
-    }
-
-    /// The last steps with the keyboard's memory, kept in the App Group to read off a device
-    /// after iOS kills the keyboard.
-    nonisolated static func stage(_ name: String) {
-        let memory = KeyboardParakeet.memory()
-        let line = String(
-            format: "%@ %@ footprint=%.0f available=%.0f MB",
-            Date().formatted(.iso8601), name,
-            KeyboardParakeet.mb(memory.footprint), KeyboardParakeet.mb(memory.available)
-        )
-        let defaults = KeyboardBridge.sharedDefaults
-        let lines = (defaults?.stringArray(forKey: "hebrew.keyboard.stages") ?? []) + [line]
-        defaults?.set(Array(lines.suffix(40)), forKey: "hebrew.keyboard.stages")
-        KeyboardProbeLog.shared.write("ivrit-hebrew: \(line)")
     }
 }

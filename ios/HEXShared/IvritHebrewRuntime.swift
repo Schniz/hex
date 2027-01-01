@@ -14,6 +14,7 @@ actor IvritHebrewRuntime {
     }
 
     /// `backend` is read before each dictation: iOS refuses GPU work in a backgrounded app.
+    /// The keyboard keeps Metal and doesn't transcribe while hidden.
     static func load(
         from modelFile: URL,
         backend: @escaping @MainActor @Sendable () -> Backend = { .metal }

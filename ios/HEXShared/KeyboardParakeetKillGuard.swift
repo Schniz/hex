@@ -4,10 +4,10 @@ import Foundation
 /// iOS ends a keyboard that passes its memory limit and shows the system keyboard instead. The
 /// keyboard set a model aside only in memory (`KeyboardParakeet.setAside`), so the next keyboard
 /// process loaded the same model again and could end the same way each time it opened. Each model
-/// keeps a `ParakeetLoadGuard` in the App Group: after two loads or transcriptions in a row ended
-/// the keyboard, that model is set aside for a day on this build, the keyboard dictates with
-/// Apple's speech recognition and says `.loadFailed`, and Settings' Try again (`purgesCompiled`)
-/// forgets the record.
+/// keeps a `ParakeetLoadGuard` in the App Group, which counts loads and transcriptions apart:
+/// after two loads in a row, or two transcriptions in a row, ended the keyboard, that model is
+/// set aside for a day on this build, the keyboard dictates with Apple's speech recognition and
+/// says `.loadFailed`, and Settings' Try again (`purgesCompiled`) forgets the record.
 nonisolated enum KeyboardParakeetKillGuard {
     static func model(multilingual: Bool) -> String {
         multilingual ? "keyboardParakeetUltra" : "keyboardParakeet"
