@@ -35,8 +35,9 @@ final class KeyboardIvritHebrew {
     private var isKeyboardVisible = false
 
     var isLoading: Bool { loadTask != nil }
-    /// The model didn't load here, so a Hebrew dictation goes to Hex (`KeyboardSelfDictation`).
-    var cannotLoad: Bool { setAside || shortOfMemory }
+    /// The model can't load here, so a Hebrew dictation goes to Hex (`KeyboardSelfDictation`)
+    /// and a recording left behind waits.
+    var cannotLoad: Bool { setAside || shortOfMemory || Self.choice() == nil }
 
     /// A hidden keyboard transcribes nothing: iOS limits its GPU work, and the CPU's memory
     /// is unmeasured here. A dictation waits for the keyboard, its recording kept.
@@ -106,8 +107,9 @@ final class KeyboardIvritHebrew {
 
             do {
                 let runtime = try await IvritHebrewRuntime.load(from: modelFolder)
-                guard !Task.isCancelled, self.memoryWarnedAt.map({ $0 < started }) ?? true else { return }
+                guard !Task.isCancelled else { return }
                 self.loadTask = nil
+                guard self.memoryWarnedAt.map({ $0 < started }) ?? true else { return }
                 let seconds = Date().timeIntervalSince(started)
                 finishedOK = true
                 let cold = seconds >= Self.compilingLoad
@@ -145,21 +147,24 @@ final class KeyboardIvritHebrew {
         return true
     }
 
-    func transcribe(_ url: URL, audioSeconds: Double) async -> KeyboardParakeet.Transcript? {
-        guard Self.choice() != nil else { return nil }
-        while !isKeyboardVisible {
-            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return nil }
-        }
-        guard let modelFolder = Self.choice() else { return nil }
+    /// Nil where another engine reads the recording instead; throws
+    /// `KeyboardHebrewReadiness.NotLoaded` where only this model should and it can't load.
+    func transcribe(_ url: URL, audioSeconds: Double) async throws -> KeyboardParakeet.Transcript? {
+        let ready = try await KeyboardHebrewReadiness.wait(
+            isHebrew: { IvritHebrewSettings.isHebrewActive() },
+            isVisible: { isKeyboardVisible },
+            isAvailable: { Self.choice() != nil },
+            isLoaded: { loaded != nil && loaded?.directory == Self.choice() },
+            loading: { loadTask },
+            load: { warmUp() }
+        )
+        guard ready, let loaded else { return nil }
         let before = KeyboardParakeet.memory()
         func fallback(_ reason: String) -> KeyboardParakeet.Transcript? {
             KeyboardProbeLog.shared.write(
                 "ivrit-hebrew: dictation fallback (\(reason)) audio=\(String(format: "%.1f", audioSeconds)) s \(before)"
             )
             return nil
-        }
-        guard let loaded, loaded.directory == modelFolder else {
-            return fallback(loadTask != nil ? "still loading" : "not loaded")
         }
         guard !isTranscribing else { return fallback("another transcription running") }
         guard audioSeconds <= Self.longestAudio else {

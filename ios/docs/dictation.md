@@ -470,15 +470,17 @@ dictation uses it when Hebrew is the active dictation language, and the keyboard
 (`KeyboardIvritHebrew`) uses it in its own process so Hex need not be open; both run it
 through `IvritHebrewRuntime` on transcribe.cpp (Metal; CPU/Accelerate when the app is in the
 background). A hidden keyboard transcribes nothing: its dictation waits for the keyboard to
-come back, with the recording kept. The keyboard transcribes up to 60 s, leaves longer
-recordings to Apple's speech recognition, and checks memory before loading, once the other
+come back, with the recording kept. A recording that arrives before the model has loaded waits
+for the load (`KeyboardHebrewReadiness`); if the model can't load, the recording is kept for a
+keyboard where it does (for 24 h). The keyboard transcribes up to 60 s, leaves longer
+recordings, and one it is short of memory for, to Apple's speech recognition, and checks memory before loading, once the other
 speech models' memory is back (`KeyboardIvritHebrewBudget`: 174 MB keyboard limit, 113 MB free
 before a load, 71 MB plus audio before a transcription, from measurements on an iPhone with a
 177 MB keyboard limit).
 
 The Dictate key hands Hebrew to Hex (`KeyboardSelfDictation`) when the keyboard's model can't
-dictate: not downloaded, short of memory to load, a load that failed, or set aside. Apple has
-no on-device Hebrew on many iPhones, so the keyboard doesn't try it first. An interrupted
+dictate: not downloaded, short of memory to load, a load that failed, or set aside. Apple's
+Hebrew may not be installed, so the keyboard doesn't try it first. An interrupted
 transcription counts against the keyboard's `ParakeetLoadGuard` as its own strike, so two in
 a row set the model aside for a day even after successful loads. Try again in Settings forgets
 both the app's and the keyboard's guard.

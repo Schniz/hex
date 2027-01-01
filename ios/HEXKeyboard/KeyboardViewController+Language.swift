@@ -32,7 +32,7 @@ extension KeyboardViewController {
     func syncLanguageState() {
         guard KeyboardLocalDictation.isSupported else { return }
         // Switching to or from עברית moves the keyboard's speech model to or from Hebrew's.
-        if isShown, hasFullAccess, mayRunOptionalWork, KeyboardIvritHebrew.wantsTakeover() != speechModelIsHebrew {
+        if isShown, hasFullAccess, let was = speechModelIsHebrew, KeyboardIvritHebrew.wantsTakeover() != was {
             syncSpeechModel()
         }
         let settings = LanguageSettings()
@@ -79,8 +79,9 @@ extension KeyboardViewController {
     /// Settings › Dictation › Speech model in keyboard: warms the model the next dictation uses
     /// and releases the others.
     func syncSpeechModel() {
-        speechModelIsHebrew = KeyboardIvritHebrew.wantsTakeover()
-        if speechModelIsHebrew {
+        let hebrew = KeyboardIvritHebrew.wantsTakeover()
+        speechModelIsHebrew = hebrew
+        if hebrew {
             KeyboardParakeet.shared.releaseForOtherModel()
             KeyboardCohereNano.shared.releaseIfUnused()
             KeyboardIvritHebrew.shared.warmUp(memoryWarned: memoryWarned)

@@ -172,12 +172,16 @@ final class IvritHebrewTests: XCTestCase {
             XCTAssertNotNil(model.index(of: word), word)
         }
         let valid = try XCTUnwrap(HexWordList.bundled("he"))
-        // Mirrored scans ("יותר" and "עם" read backwards) are neither offered nor words.
+        // Mirrored scans ("יותר" and "עם" read backwards) aren't offered, and a final form
+        // before the end is no word at all.
         for word in ["רתוי", "םע"] {
             XCTAssertNil(model.index(of: word), word)
-            XCTAssertFalse(valid.contains(word), word)
         }
-        XCTAssertNotNil(model.index(of: "תיבה"), "a real word whose reversal is far commoner")
+        XCTAssertFalse(valid.contains("םע"))
+        // Real words whose reversal is far commoner.
+        for word in ["תיבה", "לכד", "תנחת", "אכה", "עבש"] {
+            XCTAssertNotNil(model.index(of: word), word)
+        }
     }
 
     func testKeyboardMemoryBudgetFollowsTheMeasuredIPhone() {
@@ -193,6 +197,63 @@ final class IvritHebrewTests: XCTestCase {
         XCTAssertFalse(KeyboardIvritHebrewBudget.allowsLoad(footprint: 69 * mb, available: 112 * mb))
         XCTAssertFalse(KeyboardIvritHebrewBudget.allowsLoad(footprint: 60 * mb, available: 113 * mb))
         XCTAssertTrue(KeyboardIvritHebrewBudget.allowsLoad(footprint: 0, available: 0), "the simulator sets no limit")
+    }
+
+    /// A recording an earlier keyboard left is read in a new process before launch work loads
+    /// the model: the read starts the load and waits for it.
+    @MainActor
+    func testALeftRecordingInANewProcessWaitsForTheModel() async throws {
+        var loaded = false
+        var loads = 0
+        var task: Task<Void, Never>?
+        var visible = false
+        func wait(refuses: Bool = false, fails: Bool = false) async throws -> Bool {
+            try await KeyboardHebrewReadiness.wait(
+                isHebrew: { true },
+                isVisible: { visible },
+                isAvailable: { true },
+                isLoaded: { loaded },
+                loading: { task },
+                load: {
+                    loads += 1
+                    guard !refuses else { return }
+                    task = Task { @MainActor in
+                        loaded = !fails
+                        task = nil
+                    }
+                },
+                pause: { visible = true }
+            )
+        }
+        let ready = try await wait()
+        XCTAssertTrue(ready)
+        XCTAssertEqual(loads, 1)
+
+        // Refused for memory, or a load that ended without the model: no second load, and the
+        // error that keeps the recording.
+        for (refuses, fails) in [(true, false), (false, true)] {
+            (loaded, loads) = (false, 0)
+            do {
+                _ = try await wait(refuses: refuses, fails: fails)
+                XCTFail("no model")
+            } catch is KeyboardHebrewReadiness.NotLoaded {}
+            XCTAssertEqual(loads, 1)
+        }
+
+        // Hidden: nothing loads, until the read is given up on.
+        (loaded, loads, visible) = (false, 0, false)
+        let hidden = Task { @MainActor in
+            try await KeyboardHebrewReadiness.wait(
+                isHebrew: { true }, isVisible: { false }, isAvailable: { true }, isLoaded: { false },
+                loading: { nil }, load: { loads += 1 }
+            )
+        }
+        hidden.cancel()
+        do {
+            _ = try await hidden.value
+            XCTFail("cancelled")
+        } catch is CancellationError {}
+        XCTAssertEqual(loads, 0)
     }
 
     func testTheHebrewModelKeepsThe14LanguageModelOut() {

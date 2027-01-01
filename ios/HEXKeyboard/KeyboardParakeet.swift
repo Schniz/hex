@@ -610,13 +610,10 @@ nonisolated final class FootprintPeak: @unchecked Sendable {
 @available(iOS 26.0, *)
 enum KeyboardTranscription {
     static func transcribe(_ url: URL, hints: [String], audioSeconds: Double) async throws -> (String, SpeechLanguage, String) {
-        if IvritHebrewSettings.isHebrewActive() {
-            if let hebrew = await KeyboardIvritHebrew.shared.transcribe(url, audioSeconds: audioSeconds) {
-                noteLanguage(hebrew.language)
-                return (hebrew.text, hebrew.language, hebrew.engine)
-            }
-            // Given up on while it waited for the keyboard: no other engine reads the recording.
-            try Task.checkCancellation()
+        if IvritHebrewSettings.isHebrewActive(),
+           let hebrew = try await KeyboardIvritHebrew.shared.transcribe(url, audioSeconds: audioSeconds) {
+            noteLanguage(hebrew.language)
+            return (hebrew.text, hebrew.language, hebrew.engine)
         }
         if CohereNanoSettings().isEnabled,
            let cohere = await KeyboardCohereNano.shared.transcribe(url, audioSeconds: audioSeconds) {

@@ -67,8 +67,8 @@ final class KeyboardViewController: UIInputViewController {
     /// How long the note that a dictation went in as spoken stays up.
     static let translationNoteDuration: TimeInterval = 8
     var isShown = false
-    /// `syncSpeechModel` last picked the Hebrew model.
-    var speechModelIsHebrew = false
+    /// Whether `syncSpeechModel` last picked the Hebrew model; nil until it first ran.
+    var speechModelIsHebrew: Bool?
     private var isSyncingFromBridge = false
     /// Retired while a newer Hex keyboard sits over this one in the same field (`KeyboardsOnScreen`):
     /// keeps listening and restores its surface if the newer one goes away.

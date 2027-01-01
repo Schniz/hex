@@ -1028,13 +1028,16 @@ final class KeyboardLocalDictation {
             KeyboardInterruptedRecording.clear(jobID: record.jobID)
             return
         }
+        // Hebrew's model can't load here: the recording waits for a keyboard where it does.
+        if IvritHebrewSettings.isHebrewActive(), KeyboardIvritHebrew.shared.cannotLoad { return }
         Self.transcribingJobs.insert(record.jobID)
         let preferences = DictationPipeline.Preferences.current(style: KeyboardBridge().style, corrections: corrections())
         KeyboardProbeLog.shared.write("transcribing a recording an earlier keyboard left: \(String(format: "%.1f", record.seconds)) s")
         Task {
+            var waits = false
             defer {
                 Self.transcribingJobs.remove(record.jobID)
-                KeyboardInterruptedRecording.clear(jobID: record.jobID)
+                if !waits { KeyboardInterruptedRecording.clear(jobID: record.jobID) }
             }
             do {
                 let (heard, language, _) = try await KeyboardTranscription.transcribe(
@@ -1051,6 +1054,7 @@ final class KeyboardLocalDictation {
                     stoppedAfter: record.cutShort ? record.seconds : nil
                 )
             } catch {
+                waits = error is KeyboardHebrewReadiness.NotLoaded
                 KeyboardProbeLog.shared.write("a left recording didn't transcribe: \(Self.describe(error))")
             }
         }
@@ -1231,8 +1235,11 @@ final class KeyboardLocalDictation {
                     )
                 ))
             } catch {
-                // Given up on with the keyboard gone, its recording waits for the next keyboard.
-                if !(job.interrupted && Task.isCancelled) {
+                // Given up on with the keyboard gone, or for a model that didn't load here, its
+                // recording waits for the next keyboard.
+                let notLoaded = error is KeyboardHebrewReadiness.NotLoaded
+                if notLoaded { Self.leaveRecording(of: job) }
+                if !(notLoaded || job.interrupted && Task.isCancelled) {
                     try? FileManager.default.removeItem(at: url)
                     KeyboardInterruptedRecording.clear(jobID: job.id)
                 }
