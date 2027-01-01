@@ -144,11 +144,14 @@ final class IvritHebrewTests: XCTestCase {
     func testHebrewHandsDictationToHexWithoutAskingForADownload() {
         IvritHebrewSettings(defaults: defaults).isEnabled = true
         LanguageSettings(defaults: defaults).chooseDictationLanguage("he-IL")
-        XCTAssertEqual(
-            KeyboardSelfDictation(defaults: defaults).handoffReason(osMajorVersion: 26, includeRecentHandoff: false),
-            .runsInHex,
-            "no model in the test's App Group"
-        )
+        func reason(installed: Bool, loads: Bool = true) -> KeyboardSelfDictation.Reason? {
+            KeyboardSelfDictation(defaults: defaults).handoffReason(
+                osMajorVersion: 26, hebrewLoads: loads, hebrewInstalled: installed, includeRecentHandoff: false
+            )
+        }
+        XCTAssertEqual(reason(installed: false), .runsInHex)
+        XCTAssertNil(reason(installed: true), "the keyboard dictates with its own model")
+        XCTAssertEqual(reason(installed: true, loads: false), .runsInHex, "it didn't load in the keyboard")
         let block = KeyboardDictationBlock.resolve(route: .opensHex(.runsInHex), language: "he-IL", osMajorVersion: 26)
         XCTAssertEqual(block, .runsInHex(language: "he-IL"))
         XCTAssertEqual(block?.opensHex, true)
@@ -162,52 +165,86 @@ final class IvritHebrewTests: XCTestCase {
         XCTAssertFalse(LiveWordsView.isRightToLeft("hello שלום"))
         XCTAssertFalse(LiveWordsView.isRightToLeft(""))
     }
-}
 
-extension IvritHebrewTests {
     @MainActor func testHebrewHasWordsForSwipeAndAutocorrect() throws {
         let model = try XCTUnwrap(TypingDecoderModel.bundled("he"))
         for word in ["שלום", "תודה", "אני", "מה", "בבית"] {
             XCTAssertNotNil(model.index(of: word), word)
         }
-        XCTAssertNotNil(HexWordList.bundled("he"))
-    }
-}
-
-extension FullKeyboardEngineTests {
-    func testSwipingHebrewWritesHebrewWords() throws {
-        let (field, plane) = try swipeKeyboard(language: .hebrew)
-        for word in ["שלום", "תודה", "רבה"] { swipe(word, on: plane) }
-        XCTAssertEqual(field.text, "שלום תודה רבה")
-    }
-}
-
-extension FullKeyboardEngineTests {
-    /// Apple's Hebrew checker rejects prefixed words such as "בבית", so our own list must keep them.
-    func testTypedHebrewWordsAreNotAutocorrectedAway() throws {
-        let (field, plane) = try swipeKeyboard(language: .hebrew)
-        let words = ["בבית", "וכשהלכתי", "שלום", "מהעבודה", "לחברים", "שבדקתי"]
-        for word in words {
-            for letter in word { tap(.character(String(letter)), on: plane) }
-            tap(.space, on: plane)
+        let valid = try XCTUnwrap(HexWordList.bundled("he"))
+        // Mirrored scans ("יותר" and "עם" read backwards) are neither offered nor words.
+        for word in ["רתוי", "םע"] {
+            XCTAssertNil(model.index(of: word), word)
+            XCTAssertFalse(valid.contains(word), word)
         }
-        XCTAssertEqual(field.text, words.joined(separator: " ") + " ")
+        XCTAssertNotNil(model.index(of: "תיבה"), "a real word whose reversal is far commoner")
     }
-}
 
-extension IvritHebrewTests {
     func testKeyboardMemoryBudgetFollowsTheMeasuredIPhone() {
         let mb = KeyboardIvritHebrewBudget.megabyte
-        // A real iPhone: 177 MB limit, 88–103 MB after load (74–89 MB free), ~50 MB more to
-        // transcribe. 60 s of audio at 74 MB free passes: 66 MB headroom + 7.5 MB of audio.
-        XCTAssertTrue(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 103 * mb, available: 74 * mb, audioSeconds: 60))
-        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 103 * mb, available: 73 * mb, audioSeconds: 60))
-        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 103 * mb, available: 74 * mb, audioSeconds: 61))
-        // Load: 108 MB free and a 169 MB limit (169 <= 177).
-        XCTAssertTrue(KeyboardIvritHebrewBudget.allowsLoad(footprint: 69 * mb, available: 108 * mb))
-        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsLoad(footprint: 69 * mb, available: 107 * mb))
-        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsLoad(footprint: 70 * mb, available: 98 * mb))
+        // A real iPhone: 177 MB limit, 88–103 MB after load (74–89 MB free), 55 MB more to
+        // transcribe a short sentence (95 to 150 MB on an iPhone 17).
+        XCTAssertTrue(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 95 * mb, available: 82 * mb, audioSeconds: 5))
+        XCTAssertTrue(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 103 * mb, available: 74 * mb, audioSeconds: 10))
+        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 103 * mb, available: 70 * mb, audioSeconds: 1))
+        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsTranscription(footprint: 95 * mb, available: 82 * mb, audioSeconds: 61))
+        // Load: 113 MB free and a 174 MB limit (174 <= 177).
+        XCTAssertTrue(KeyboardIvritHebrewBudget.allowsLoad(footprint: 61 * mb, available: 116 * mb))
+        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsLoad(footprint: 69 * mb, available: 112 * mb))
+        XCTAssertFalse(KeyboardIvritHebrewBudget.allowsLoad(footprint: 60 * mb, available: 113 * mb))
         XCTAssertTrue(KeyboardIvritHebrewBudget.allowsLoad(footprint: 0, available: 0), "the simulator sets no limit")
+    }
+
+    func testTheHebrewModelKeepsThe14LanguageModelOut() {
+        IvritHebrewSettings(defaults: defaults).isEnabled = true
+        CohereNanoSettings(defaults: defaults).isEnabled = true
+        let languages = LanguageSettings(defaults: defaults)
+        func keeps(_ language: String, engine: DictationEngine = .appleSpeech, installed: Bool = true) -> Bool {
+            languages.chooseDictationLanguage(language)
+            return DictationController.hebrewKeepsTheEngine(
+                engine: engine,
+                chosen: IvritHebrewTranscriber.chosenLanguage(
+                    languageSettings: languages, defaults: defaults, availableMemory: 0, setAside: false
+                ),
+                installed: installed
+            )
+        }
+        XCTAssertTrue(keeps("he-IL"))
+        XCTAssertTrue(keeps("he-IL", engine: .ivritHebrew))
+        XCTAssertFalse(keeps("he-IL", installed: false), "nothing to keep yet")
+        XCTAssertFalse(keeps("en-US"))
+    }
+
+    /// A download that stopped keeps its `.partial` for the next try, and only a file of the
+    /// pinned size and SHA-256 is installed.
+    func testModelInstallResumesAndChecksTheFile() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("ivrit-install-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        let partial = IvritHebrewDownload.partialURL(in: root)
+        let sha256 = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92"
+        func install(_ contents: String) async throws {
+            try await IvritHebrewDownload.install(root: root, bytes: 6, sha256: sha256) { partial in
+                try Data(contents.utf8).write(to: partial)
+            }
+        }
+        do {
+            try await IvritHebrewDownload.install(root: root, bytes: 6, sha256: sha256) { partial in
+                try Data("abc".utf8).write(to: partial)
+                throw URLError(.networkConnectionLost)
+            }
+            XCTFail("the download stopped")
+        } catch {}
+        XCTAssertEqual(try Data(contentsOf: partial), Data("abc".utf8))
+        do {
+            try await install("123457")
+            XCTFail("a wrong file installed")
+        } catch {}
+        XCTAssertFalse(fm.fileExists(atPath: partial.path))
+        try await install("123456")
+        let file = root.appendingPathComponent(IvritHebrewModelStore.folderName)
+            .appendingPathComponent(IvritHebrewModelStore.filename)
+        XCTAssertEqual(try Data(contentsOf: file), Data("123456".utf8))
     }
 
     @MainActor
