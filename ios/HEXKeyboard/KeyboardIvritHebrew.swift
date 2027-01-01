@@ -150,7 +150,7 @@ final class KeyboardIvritHebrew {
     /// Nil where another engine reads the recording instead; throws
     /// `KeyboardHebrewReadiness.NotLoaded` where only this model should and it can't load.
     func transcribe(_ url: URL, audioSeconds: Double) async throws -> KeyboardParakeet.Transcript? {
-        let ready = try await KeyboardHebrewReadiness.wait(
+        try await KeyboardHebrewReadiness.wait(
             isHebrew: { IvritHebrewSettings.isHebrewActive() },
             isVisible: { isKeyboardVisible },
             isAvailable: { Self.choice() != nil },
@@ -158,7 +158,7 @@ final class KeyboardIvritHebrew {
             loading: { loadTask },
             load: { warmUp() }
         )
-        guard ready, let loaded else { return nil }
+        guard let loaded else { return nil }
         let before = KeyboardParakeet.memory()
         func fallback(_ reason: String) -> KeyboardParakeet.Transcript? {
             KeyboardProbeLog.shared.write(

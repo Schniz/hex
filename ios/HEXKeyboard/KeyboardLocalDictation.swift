@@ -16,6 +16,8 @@ final class KeyboardLocalDictation {
     private final class Job {
         let id: String
         let document: UUID?
+        /// `KeyboardInterruptedRecording.language`.
+        let language = IvritHebrewSettings.isHebrewActive() ? "he-IL" : nil
         var preferences: DictationPipeline.Preferences
         var interrupted = false
         /// The finished recording's file name and length, once it stopped.
@@ -1028,8 +1030,10 @@ final class KeyboardLocalDictation {
             KeyboardInterruptedRecording.clear(jobID: record.jobID)
             return
         }
-        // Hebrew's model can't load here: the recording waits for a keyboard where it does.
-        if IvritHebrewSettings.isHebrewActive(), KeyboardIvritHebrew.shared.cannotLoad { return }
+        // A Hebrew recording waits for עברית, and any recording made on it for Hebrew's model.
+        if IvritHebrewSettings.isHebrewActive()
+            ? KeyboardIvritHebrew.shared.cannotLoad
+            : IvritHebrewSettings.isHebrewIdentifier(record.language) { return }
         Self.transcribingJobs.insert(record.jobID)
         let preferences = DictationPipeline.Preferences.current(style: KeyboardBridge().style, corrections: corrections())
         KeyboardProbeLog.shared.write("transcribing a recording an earlier keyboard left: \(String(format: "%.1f", record.seconds)) s")
@@ -1037,6 +1041,10 @@ final class KeyboardLocalDictation {
             var waits = false
             defer {
                 Self.transcribingJobs.remove(record.jobID)
+                // A newer recording may have taken the record, and this file with it.
+                if !waits || KeyboardInterruptedRecording.load()?.jobID != record.jobID {
+                    try? FileManager.default.removeItem(at: record.url)
+                }
                 if !waits { KeyboardInterruptedRecording.clear(jobID: record.jobID) }
             }
             do {
@@ -1111,8 +1119,9 @@ final class KeyboardLocalDictation {
             document: job.document,
             seconds: recording.seconds,
             cutShort: job.stoppedAfter != nil,
-            at: Date().timeIntervalSince1970
-        ).save()
+            at: Date().timeIntervalSince1970,
+            language: job.language
+        ).save(transcribing: transcribingJobs)
     }
 
     private func finishRecording(jobID: String) {
@@ -1238,8 +1247,11 @@ final class KeyboardLocalDictation {
                 // Given up on with the keyboard gone, or for a model that didn't load here, its
                 // recording waits for the next keyboard.
                 let notLoaded = error is KeyboardHebrewReadiness.NotLoaded
-                if notLoaded { Self.leaveRecording(of: job) }
-                if !(notLoaded || job.interrupted && Task.isCancelled) {
+                // An interrupted job left its record already; a newer one may have replaced it.
+                if notLoaded && !job.interrupted { Self.leaveRecording(of: job) }
+                let waits = (notLoaded || job.interrupted && Task.isCancelled)
+                    && KeyboardInterruptedRecording.load()?.jobID == job.id
+                if !waits {
                     try? FileManager.default.removeItem(at: url)
                     KeyboardInterruptedRecording.clear(jobID: job.id)
                 }

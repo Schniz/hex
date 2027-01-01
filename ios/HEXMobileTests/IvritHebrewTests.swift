@@ -207,9 +207,10 @@ final class IvritHebrewTests: XCTestCase {
         var loads = 0
         var task: Task<Void, Never>?
         var visible = false
-        func wait(refuses: Bool = false, fails: Bool = false) async throws -> Bool {
+        var hebrew = true
+        func wait(refuses: Bool = false, fails: Bool = false, switches: Bool = false) async throws {
             try await KeyboardHebrewReadiness.wait(
-                isHebrew: { true },
+                isHebrew: { hebrew },
                 isVisible: { visible },
                 isAvailable: { true },
                 isLoaded: { loaded },
@@ -219,22 +220,23 @@ final class IvritHebrewTests: XCTestCase {
                     guard !refuses else { return }
                     task = Task { @MainActor in
                         loaded = !fails
+                        hebrew = !switches
                         task = nil
                     }
                 },
                 pause: { visible = true }
             )
         }
-        let ready = try await wait()
-        XCTAssertTrue(ready)
+        try await wait()
+        XCTAssertTrue(loaded)
         XCTAssertEqual(loads, 1)
 
-        // Refused for memory, or a load that ended without the model: no second load, and the
-        // error that keeps the recording.
-        for (refuses, fails) in [(true, false), (false, true)] {
-            (loaded, loads) = (false, 0)
+        // Refused for memory, a load that ended without the model, or the keyboard switched to
+        // another language while it loaded: one load, and the error that keeps the recording.
+        for (refuses, fails, switches) in [(true, false, false), (false, true, false), (false, false, true)] {
+            (loaded, loads, hebrew) = (false, 0, true)
             do {
-                _ = try await wait(refuses: refuses, fails: fails)
+                try await wait(refuses: refuses, fails: fails, switches: switches)
                 XCTFail("no model")
             } catch is KeyboardHebrewReadiness.NotLoaded {}
             XCTAssertEqual(loads, 1)
@@ -250,7 +252,7 @@ final class IvritHebrewTests: XCTestCase {
         }
         hidden.cancel()
         do {
-            _ = try await hidden.value
+            try await hidden.value
             XCTFail("cancelled")
         } catch is CancellationError {}
         XCTAssertEqual(loads, 0)

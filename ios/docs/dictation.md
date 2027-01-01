@@ -472,7 +472,8 @@ through `IvritHebrewRuntime` on transcribe.cpp (Metal; CPU/Accelerate when the a
 background). A hidden keyboard transcribes nothing: its dictation waits for the keyboard to
 come back, with the recording kept. A recording that arrives before the model has loaded waits
 for the load (`KeyboardHebrewReadiness`); if the model can't load, the recording is kept for a
-keyboard where it does (for 24 h). The keyboard transcribes up to 60 s, leaves longer
+keyboard where it does (for 24 h). A Hebrew recording is also kept while the keyboard is on
+another language. The keyboard transcribes up to 60 s, leaves longer
 recordings, and one it is short of memory for, to Apple's speech recognition, and checks memory before loading, once the other
 speech models' memory is back (`KeyboardIvritHebrewBudget`: 174 MB keyboard limit, 113 MB free
 before a load, 71 MB plus audio before a transcription, from measurements on an iPhone with a

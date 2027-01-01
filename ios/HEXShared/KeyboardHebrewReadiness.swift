@@ -7,13 +7,13 @@ nonisolated enum KeyboardHebrewReadiness {
     /// (`KeyboardSelfDictation`).
     struct NotLoaded: HexDescribedError {
         var errorDescription: String? {
-            String(localized: "Open Hex once to dictate \(SpeechModelUnavailable.interfaceName("he-IL"))")
+            String(localized: "Recording kept. Open Hex to dictate עברית.")
         }
     }
 
-    /// True once the model is loaded and the keyboard on screen; false when the dictation is no
-    /// longer Hebrew's. Starts at most one load of its own, and waits for any under way, so it
-    /// ends: with the model, `NotLoaded`, or the task's cancellation.
+    /// Returns once the model is loaded and the keyboard on screen. Starts at most one load of
+    /// its own, and waits for any under way, so it ends: with the model, `NotLoaded` (also when
+    /// the keyboard leaves Hebrew meanwhile), or the task's cancellation.
     @MainActor
     static func wait(
         isHebrew: () -> Bool,
@@ -23,17 +23,17 @@ nonisolated enum KeyboardHebrewReadiness {
         loading: () -> Task<Void, Never>?,
         load: () -> Void,
         pause: () async throws -> Void = { try await Task.sleep(for: .milliseconds(250)) }
-    ) async throws -> Bool {
+    ) async throws {
         var started = false
         while true {
             try Task.checkCancellation()
-            guard isHebrew() else { return false }
+            guard isHebrew() else { throw NotLoaded() }
             guard isVisible() else {
                 try await pause()
                 continue
             }
             guard isAvailable() else { throw NotLoaded() }
-            if isLoaded() { return true }
+            if isLoaded() { return }
             if loading() == nil, !started {
                 started = true
                 load()

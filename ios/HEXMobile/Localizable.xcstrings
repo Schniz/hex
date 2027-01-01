@@ -9486,6 +9486,16 @@
           }
         }
       }
+    },
+    "Recording kept. Open Hex to dictate עברית." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音已保留。请打开 Hex 以听写 עברית。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

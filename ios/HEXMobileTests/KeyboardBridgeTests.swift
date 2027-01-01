@@ -246,6 +246,29 @@ final class KeyboardBridgeTests: XCTestCase {
         XCTAssertNil(KeyboardInterruptedRecording.load(defaults: defaults))
         XCTAssertFalse(FileManager.default.fileExists(atPath: record.url.path), "its recording goes with it")
 
+        // A record saved before it had a language.
+        let old = #"{"jobID":"a","fileName":"a.wav","seconds":1,"cutShort":false,"at":1}"#
+        XCTAssertNil(try JSONDecoder().decode(KeyboardInterruptedRecording.self, from: Data(old.utf8)).language)
+
+        // One slot: a replaced recording's file goes, unless it is being transcribed.
+        func left(_ job: String) throws -> KeyboardInterruptedRecording {
+            let left = KeyboardInterruptedRecording(
+                jobID: job, fileName: "keyboard-\(UUID().uuidString).wav", document: nil, seconds: 1,
+                cutShort: false, at: 1, language: "he-IL"
+            )
+            try Data([1]).write(to: left.url)
+            return left
+        }
+        let (first, second, third) = (try left("1"), try left("2"), try left("3"))
+        defer { try? FileManager.default.removeItem(at: third.url) }
+        defer { try? FileManager.default.removeItem(at: second.url) }
+        first.save(defaults: defaults)
+        second.save(defaults: defaults)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.url.path))
+        third.save(transcribing: ["2"], defaults: defaults)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.url.path))
+        XCTAssertEqual(KeyboardInterruptedRecording.load(defaults: defaults)?.language, "he-IL")
+
         XCTAssertEqual(KeyboardInterruptedRecording.note(stoppedAfter: 44.6).title, "Stopped at 0:44")
         XCTAssertEqual(KeyboardInterruptedRecording.note(stoppedAfter: 79.5).title, "Stopped at 1:19")
 

@@ -16,6 +16,8 @@ nonisolated struct KeyboardInterruptedRecording: Codable, Equatable, Sendable {
     /// Whether the keyboard closed while it recorded, rather than while its text was worked out.
     let cutShort: Bool
     let at: TimeInterval
+    /// "he-IL" for a Hebrew dictation, which only Hebrew's model reads; else nil.
+    var language: String?
 
     /// How long a later keyboard still transcribes a recording an earlier one left; after
     /// that it is deleted unheard.
@@ -36,7 +38,11 @@ nonisolated struct KeyboardInterruptedRecording: Codable, Equatable, Sendable {
         return try? JSONDecoder().decode(Self.self, from: data)
     }
 
-    func save(defaults: UserDefaults? = KeyboardBridge.sharedDefaults) {
+    /// A replaced recording's file goes with its record, unless its job is still `transcribing`.
+    func save(transcribing: Set<String> = [], defaults: UserDefaults? = KeyboardBridge.sharedDefaults) {
+        if let old = Self.load(defaults: defaults), old.jobID != jobID, !transcribing.contains(old.jobID) {
+            try? FileManager.default.removeItem(at: old.url)
+        }
         if let data = try? JSONEncoder().encode(self) {
             defaults?.set(data, forKey: Self.key)
         }
